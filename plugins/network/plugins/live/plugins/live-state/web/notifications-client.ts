@@ -2391,7 +2391,9 @@ export class NotificationsClient {
    * monotonic bump.
    *
    * On a DROP: if a server-vouched value was ever applied, the cache holds newer
-   * truth — return it. Otherwise (a same-boot `stale-version` drop) throw `ResourceStaleReadError` — NEVER settle the
+   * truth — return it. Otherwise, when the socket moved the tuple while the read
+   * was out (a bytes value's first read racing its own sub) and this tab still
+   * holds that sub, read again at once. Otherwise throw `ResourceStaleReadError` — NEVER settle the
    * query on a value the server never vouched for (the "Close (state unknown)"
    * wedge) nor apply the stale body (old-boot data under destructive buttons). Every drop
    * also feeds the stale-drop report sink with the running consecutive count.
@@ -2439,6 +2441,9 @@ export class NotificationsClient {
     // The socket's server identity when the request goes out; the guard below
     // arbitrates with the one it names when the answer is read (`serverEpoch`).
     const requestEpoch = channel?.serverEpoch;
+    // The version the sub named then: one it names since is one this read may
+    // be older than (`overtaken`, below).
+    const requestVersion = entry?.version;
     const url = resourceUrl(key, params, origin);
     const etag = this.etagFor(key, params, origin);
     const build = buildHeader(socketKindFor(origin));
@@ -2555,13 +2560,32 @@ export class NotificationsClient {
       trace(
         `http drop key=${key} params=${paramsKey(params)} msgVersion=${body.version} haveVersion=${entry!.version} reason=${drop} source=${source}`,
       );
-      // Applied → the cache holds newer server-vouched truth; keep it. Never-
-      // applied → the cache holds nothing vouched, and settling the query (or
-      // applying the stale body) is the wedge. Throw instead: RQ
-      // retry + the next invalidate frame converge the legitimate race, and a
-      // persistent failure surfaces typed and visible instead of confidently
-      // wrong.
+      // Applied → the cache holds newer server-vouched truth; keep it.
       if (applied) return this.getCachedResource(key, params) as T;
+      // Never applied, and the socket moved the tuple while this read was out —
+      // its sub opened the tuple's span (a version above every earlier read's),
+      // or the socket changed boots. The read began before that, so a change
+      // it missed may be one nobody told this tab of: its body cannot stand.
+      // A read begun NOW is begun under that span, and nothing
+      // else brings the value (a bytes sub-ack carries none), so ask it here:
+      // not a retry of a failure but the read the sub-ack calls for. Each
+      // round needs a frame to have moved the tuple during the read, so a
+      // server answering older than it had already named is not asked in a loop.
+      // A prime is left to end: its sub-ack carries the value, or (bytes) the
+      // query's own read does. So is a read whose sub was let go meanwhile:
+      // with no sub to guard it, its second answer would be cached unvouched.
+      const overtaken =
+        channel?.subs.get(`${key}\0${paramsKey(params)}`) === entry &&
+        (entry!.version !== requestVersion || serverEpoch !== requestEpoch);
+      if (overtaken && source === "fallback") {
+        trace(
+          `http overtaken key=${key} params=${paramsKey(params)} → read again`,
+        );
+        return this.readOverHttp(key, params, origin, read, source);
+      }
+      // Otherwise the cache holds nothing vouched, and settling the query (or
+      // applying the stale body) is the wedge. Throw: a persistent failure
+      // surfaces typed and visible instead of confidently wrong.
       throw new ResourceStaleReadError(key, body.version, entry!.version, drop);
     }
 
@@ -3914,9 +3938,12 @@ export class NotificationsClient {
     }
     // A bytes value's sub-ack carries no value (an ArrayBuffer never rides a
     // JSON frame): it opened the tuple's tracking span — version and epoch are
-    // adopted above — and the value is read over HTTP now, so it is no older
-    // than the span (an in-flight mount read is superseded, never applied
-    // twice). Its `update` never comes: a bytes value is invalidate-only.
+    // adopted above — and the value is read over HTTP.
+    // With nothing applied yet the mount's read is usually still in flight and
+    // this joins it: it stands if its answer names the span's version, and is
+    // read again at once if not (`readOverHttp`'s `overtaken`) — so the common
+    // open costs one read. Its `update` never comes: a bytes value is
+    // invalidate-only.
     if (msg.kind === "sub-ack" && this.reads.get(msg.key)?.bytes === true) {
       this.applyInvalidate(msg.key, msg.params);
       return;

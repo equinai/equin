@@ -419,7 +419,9 @@ Same version guard as WS frames; returns the effective cached value. Pinned by
 - **Bytes reads** (`bytes: true`): body via `arrayBuffer()`, envelope from
   headers (`parseResourceBytesHeaders`).
   - Its WS sub-ack carries no value: adopt version/epoch, then invalidate — HTTP
-    is its value.
+    is its value. With nothing applied yet that JOINS the mount's read in flight
+    (React Query supersedes one only for a query holding data), which stands or
+    is read again by its version (*overtaken*, below).
 - **Both fetches are `cache: "no-store"`** — the browser HTTP cache must never
   replay an old-boot body (server sends `Cache-Control: no-store` on 200 and
   304).
@@ -437,8 +439,15 @@ Same version guard as WS frames; returns the effective cached value. Pinned by
 
 - **Never settle unvouched.** On a drop or `304`:
   - already applied (`hasAppliedValue`) ⇒ return the cached value;
-  - never applied ⇒ throw `ResourceStaleReadError` (drives `retry: 1`, then
-    `q.error`).
+  - never applied, and the socket moved the tuple while the read was out (its
+    sub-ack opened the span, or the socket changed boots) ⇒ **overtaken**: read
+    again at once (`"fallback"` reads only, and only while the tab still holds
+    that sub). A first read races the tab's own
+    sub: a read of an untracked tuple reports the version clock, and the sub
+    opens the span above it. Only a bytes value needs it: any other sub-ack
+    carries the value;
+  - never applied otherwise ⇒ throw `ResourceStaleReadError` (drives `retry: 1`,
+    then `q.error`).
   - Never return an unvouched value, never apply a body over newer applied
     state.
 - **Two live backends** (the socket on one, reads answered by another — a

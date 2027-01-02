@@ -38,9 +38,11 @@ export class ResourceHttpError extends Error {
  * a `(key, params)` whose cache never held a server-vouched value.
  * `fetchOverHttp` throws this rather than settling the query on nothing
  * vouched (the "Close (state unknown)" wedge) or applying
- * the stale body (which would render old-boot data). React Query's `retry` plus
- * the next `invalidate` frame converge the legitimate same-epoch race; if the
- * retry also loses, `q.error` settles typed and visible. Swallowed by
+ * the stale body (which would render old-boot data). The legitimate race — the
+ * tab's own sub moving the tuple while a mounted read is out — does not get
+ * here: that read is asked again at once. What does is an answer older than the
+ * server had already named, retried once by React Query, then a typed, visible
+ * `q.error`. Swallowed by
  * `primeFromHttp` (prime is best-effort; the WS sub-ack is the source of truth).
  */
 export class ResourceStaleReadError extends Error {

@@ -25,7 +25,15 @@
  * stale-drop sink is registered per test and cleared in afterEach.
  */
 
-import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  test,
+  expect,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 vi.mock(
   "@plugins/primitives/plugins/log-channels/web",
@@ -1331,6 +1339,150 @@ describe("NotificationsClient — HTTP fetch path", () => {
       await expect(
         client.fetchOverHttp("b", {}, undefined, bytesRead, "fallback"),
       ).rejects.toThrow(/content-type/);
+    });
+  });
+
+  // report-1798806624-fptpj6: an on-demand value's first HTTP read races the
+  // tab's own subscribe. The read of a tuple nobody tracks yet reports the
+  // version clock; the subscribe then opens the tuple's span one above it. A
+  // bytes sub-ack carries that version and no value, so the read it overtook was
+  // dropped with nothing on screen, and the reader waited out React Query's 1 s
+  // retry. Time is frozen here (`flush` advances 0 ms): nothing may need it.
+  describe("a first read overtaken by the tuple's own subscription", () => {
+    const bytesRead = {
+      schema: z.custom<ArrayBuffer>((v) => v instanceof ArrayBuffer),
+      bytes: true as const,
+    };
+
+    /** A mounted on-demand read (the app's `retry: 1`) whose HTTP answers the
+     *  test releases one by one, over an open socket. */
+    async function mountRead(read: typeof bytesRead): Promise<{
+      socket: FakeWebSocket;
+      asked: Array<(r: Response) => void>;
+      state: () => { status: string; data: unknown };
+      client: NotificationsClient;
+    }> {
+      const hub = createTransportHub();
+      const qc = new QueryClient();
+      const asked: Array<(r: Response) => void> = [];
+      const client = new NotificationsClient(qc, {
+        makeSocket: hub.makeSocket(hub.tab()),
+        fetchImpl: (() =>
+          new Promise<Response>((resolve) => {
+            asked.push(resolve);
+          })) as unknown as typeof fetch,
+      });
+      clients.push(client);
+      client.connect();
+      await flush();
+      const socket = hub.server.all()[0]!;
+      socket.open();
+      await flush();
+      client.observe("o", {}, undefined, read);
+      const observer = new QueryObserver(qc, {
+        queryKey: queryKeyFor("o", {}),
+        queryFn: () =>
+          client.fetchOverHttp("o", {}, undefined, read, "fallback"),
+        retry: 1,
+        staleTime: Infinity,
+      });
+      onTestFinished(observer.subscribe(() => {}));
+      await flush();
+      return {
+        socket,
+        asked,
+        client,
+        state: () => {
+          const { status, data } = observer.getCurrentResult();
+          return {
+            status,
+            data:
+              data instanceof ArrayBuffer ? [...new Uint8Array(data)] : data,
+          };
+        },
+      };
+    }
+
+    const bytesResponse = (bytes: number[], version: number, epoch = "b1") =>
+      new Response(new Uint8Array(bytes), {
+        headers: resourceBytesHeaders({ version, epoch }),
+      });
+    const bytesAck = (version: number, epoch = "b1") => ({
+      kind: "sub-ack",
+      key: "o",
+      params: {},
+      version,
+      epoch,
+    });
+
+    test("a bytes read older than the span its sub opened is read again at once, never after the retry delay", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      expect(asked.length).toBe(1);
+      socket.serverSend(bytesAck(6379));
+      await flush();
+      asked[0]!(bytesResponse([1], 6378));
+      await flush();
+      // The old body is never shown: a change before the span opened is one
+      // nobody told this tab of.
+      expect(state()).toEqual({ status: "pending", data: undefined });
+      expect(asked.length).toBe(2);
+      asked[1]!(bytesResponse([2], 6379));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [2] });
+      expect(asked.length).toBe(2);
+    });
+
+    test("a bytes read at the span's own version is kept: one read, no second", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(5));
+      await flush();
+      asked[0]!(bytesResponse([1], 5));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [1] });
+      expect(asked.length).toBe(1);
+    });
+
+    test("a server answering older than what it had named before the read is not asked in a loop", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(5));
+      await flush();
+      asked[0]!(bytesResponse([1], 4));
+      await flush();
+      asked[1]!(bytesResponse([1], 4));
+      await flush();
+      expect(asked.length).toBe(2);
+      expect(state().status).toBe("pending");
+      // The retry still bounds it, and its failure is visible.
+      await vi.advanceTimersByTimeAsync(1_000);
+      asked[2]!(bytesResponse([1], 4));
+      await flush();
+      expect(state().status).toBe("error");
+      expect(asked.length).toBe(3);
+    });
+
+    test("a bytes read answered by the boot the socket left meanwhile is read again at once", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(900, "b1"));
+      await flush();
+      // The backend restarts while the read is out: the replay is b2's.
+      socket.serverSend(bytesAck(950, "b2"));
+      await flush();
+      asked[0]!(bytesResponse([1], 901, "b1"));
+      await flush();
+      expect(asked.length).toBe(2);
+      asked[1]!(bytesResponse([2], 950, "b2"));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [2] });
+    });
+
+    test("a read whose sub was let go meanwhile is not read again", async () => {
+      const { socket, asked, client } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(7));
+      await flush();
+      client.unobserve("o", {}, undefined, "now");
+      asked[0]!(bytesResponse([1], 6));
+      await flush();
+      expect(asked.length).toBe(1);
     });
   });
 
