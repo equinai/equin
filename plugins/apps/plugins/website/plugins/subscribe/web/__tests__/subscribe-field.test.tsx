@@ -55,8 +55,10 @@ describe("SubscribeField", () => {
     expect(subscribeButton().disabled).toBe(false);
 
     fireEvent.click(subscribeButton());
-    // Pending: the button is busy while the request is in flight.
-    expect(subscribeButton().disabled).toBe(true);
+    // Pending: the button is busy while the request is in flight, and a second
+    // click sends nothing.
+    expect(subscribeButton().getAttribute("data-loading")).toBe("true");
+    fireEvent.click(subscribeButton());
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]!.route).toBe("POST /api/site-subscribers");
     expect(fake.calls[0]!.body).toMatchObject({

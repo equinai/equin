@@ -418,8 +418,7 @@ function ShelfSongs({
             <Stack gap="sm">
               <Button
                 variant="link"
-                aspect="inline"
-                className="h-auto w-full"
+                aspect="picture"
                 aria-label={`Play ${s.title}`}
                 onClick={() => playList(songs, i, { name, href: link.href() })}
               >

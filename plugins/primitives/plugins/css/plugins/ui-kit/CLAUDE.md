@@ -38,8 +38,11 @@ The global UI kit — one cohesive design-system unit. It owns:
   `ControlSizeProvider` / `useControlSize` / `iconSizeFor` / `textSizeFor`. The
   foundational `Button` derives its **density** (height) purely from this ambient
   context — it has no `size` prop; passing one is a compile error. **Shape**
-  (text vs square-icon vs inline) is a separate `aspect` prop (`"text"` default |
-  `"icon"` | `"inline"`). A text size's height, inline padding and icon gap all
+  (text vs square-icon vs inline vs picture) is a separate `aspect` prop
+  (`"text"` default | `"icon"` | `"inline"` | `"picture"`, a button wrapping a
+  cover or a thumbnail). A busy button (`loading`, or an `onClick` whose promise
+  is pending) refuses clicks at once but looks busy only after 120ms, so a quick
+  action never flashes a spinner. A text size's height, inline padding and icon gap all
   come from the density token group (`control-*`, `px-control-*`,
   `gap-control-*`) — never a numeric `px-`/`gap-` in the cva, which no theme can
   reach. A pill's rounded ends take more room than a rectangle's corners, so

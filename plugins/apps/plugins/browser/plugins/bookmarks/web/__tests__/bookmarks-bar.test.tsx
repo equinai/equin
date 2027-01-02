@@ -129,7 +129,8 @@ describe("BookmarksBar", () => {
     settled([ROW], { canGrow: false, growing: true });
     render(<BookmarksBar />);
     const more = screen.getByRole("button", { name: "More" });
-    expect(more).toHaveProperty("disabled", true);
     expect(more.getAttribute("data-loading")).toBe("true");
+    fireEvent.click(more);
+    expect(state.loadMore).toBe(0);
   });
 });

@@ -21,6 +21,9 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 
 const refreshIcon = symbol("refresh");
 
+/** Fades in from its first frame, as `<Loading>` does. */
+const spinnerClass = "animate-spin transition-opacity starting:opacity-0";
+
 // The class walk reports a `cva` table at the call, so this covers the whole
 // table: its only raw radii are the `rounded-[min(var(--radius-md),Npx)]`
 // clamps on the xs / sm / inline sizes, which cap a small control's corner
@@ -127,6 +130,10 @@ const buttonVariants = cva(
         // weight is the fixed medium, not the themable control weight.
         inline:
           "h-auto rounded-[min(var(--radius-md),8px)] p-2xs align-middle text-[1em] font-medium [&_svg:not([class*='size-'])]:icon-auto",
+        // Sized by the picture it wraps, as wide as its container: the
+        // spinner is laid over the picture, never beside it.
+        picture:
+          "relative h-auto w-full rounded-[min(var(--radius-md),8px)] p-2xs [&_svg:not([class*='size-'])]:size-control-icon-md",
       },
       // A pill's rounded ends take room a rectangle's corners don't: `pill-ends`
       // adds the shape group's pill extra to both sides of the size's own
@@ -209,10 +216,48 @@ const buttonVariants = cva(
 );
 
 /**
- * `loading` shows a spinner and disables the button. It is also driven
- * automatically: if `onClick` returns a promise, the button enters the pending
- * state until it settles — so any async action is double-click-proof and
- * self-indicating with zero per-call-site wiring. The public `onClick` type is
+ * How long a button is busy before it looks it. Most actions are one write
+ * that settles in tens of milliseconds: a spinner for those is a flash. The
+ * same wait as `<Loading>`'s (`loading.css`).
+ */
+const LOADING_LOOK_DELAY_MS = 120;
+
+/**
+ * True once `busy` has held for `LOADING_LOOK_DELAY_MS`; false with it. The
+ * frame after the delay is waited for too: when the page stalls, the timer and
+ * the action's answer are both due at its end, and the answer must win rather
+ * than land one drawn frame later.
+ */
+function useLoadingLook(busy: boolean): boolean {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    let frame = 0;
+    const timer = setTimeout(() => {
+      frame = requestAnimationFrame(() => setDue(true));
+    }, LOADING_LOOK_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      setDue(false);
+    };
+  }, [busy]);
+  return busy && due;
+}
+
+/**
+ * `loading` makes the button busy. It is also driven automatically: if
+ * `onClick` returns a promise, the button is busy until it settles — so any
+ * async action is double-click-proof and self-indicating with zero
+ * per-call-site wiring.
+ *
+ * Busy is two things, on two clocks. Clicks are refused AT ONCE (a submit's
+ * included), with nothing drawn: the button keeps its look, its hover and its
+ * focus. The spinner, the dimming and the disabled
+ * state come only once it has been busy for `LOADING_LOOK_DELAY_MS`, so a
+ * quick action never flashes them. `data-loading` marks busy from the start.
+ *
+ * The public `onClick` type is
  * left as base-ui's standard handler so consumers and value-returning handlers
  * keep type-checking; the promise is detected at runtime.
  *
@@ -301,7 +346,13 @@ type ButtonOwnProps = Omit<ButtonPrimitive.Props, "title" | "aria-pressed"> &
   ButtonPressable &
   DensityControlled &
   Tooltipped & {
-    aspect?: "text" | "icon" | "inline";
+    /**
+     * The button's shape: `text` (default) a label at the ambient density,
+     * `icon` a square glyph box at it, `inline` the surrounding text's height,
+     * `picture` the whole box of a picture it wraps (a cover, a thumbnail),
+     * its spinner laid over the picture.
+     */
+    aspect?: "text" | "icon" | "inline" | "picture";
     loading?: boolean;
   };
 
@@ -325,12 +376,12 @@ function Button({
   // toolbar/slot/region), never a per-instance dial that can desync from
   // neighbors. `aspect` selects the orthogonal SHAPE axis: "text" → text density,
   // "icon" → a square icon box at that same density, "inline" → the inline escape
-  // (collapses to surrounding text height). There is no per-instance density
-  // override.
+  // (collapses to surrounding text height), "picture" → the box of the picture
+  // it wraps. There is no per-instance density override.
   const density = useControlSize();
   const resolvedSize =
-    aspect === "inline"
-      ? "inline"
+    aspect === "inline" || aspect === "picture"
+      ? aspect
       : aspect === "icon"
         ? iconSizeFor(density)
         : textSizeFor(density);
@@ -341,8 +392,10 @@ function Button({
   const textClass =
     aspect === "inline" ? undefined : buttonTextClassFor(density);
 
-  // Auto-pending: if the handler returns a promise, reflect in-flight state
-  // until it settles. Guard setState against unmount mid-flight.
+  // Auto-pending: if the handler returns a promise, the button is busy until
+  // it settles. The ref refuses a second click before the next render; the
+  // state draws. Guard setState against unmount mid-flight.
+  const inFlight = useRef(false);
   const [autoPending, setAutoPending] = useState(false);
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
@@ -350,18 +403,28 @@ function Button({
   const handleClick: NonNullable<ButtonPrimitive.Props["onClick"]> = (
     event,
   ) => {
+    if (loading || inFlight.current) {
+      // What a disabled button does: no submit, and no click for a parent.
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const result = onClick?.(event) as unknown;
     if (result && typeof (result as { then?: unknown }).then === "function") {
+      inFlight.current = true;
       setAutoPending(true);
       void Promise.resolve(result).finally(() => {
+        inFlight.current = false;
         if (mounted.current) setAutoPending(false);
       });
     }
   };
 
-  const isLoading = loading || autoPending;
+  const busy = loading || autoPending;
+  const looksLoading = useLoadingLook(busy);
   // Icon-shaped buttons have no label, so the spinner replaces the glyph;
-  // text buttons keep their label with the spinner as a leading indicator.
+  // text buttons keep their label with the spinner as a leading indicator; a
+  // picture keeps its box, the spinner on a solid disc over its middle.
   const iconOnly = resolvedSize.startsWith("icon");
 
   const ariaLabel =
@@ -383,10 +446,10 @@ function Button({
           textClass,
           className,
         )}
-        disabled={disabled || isLoading}
+        disabled={disabled || looksLoading}
         focusableWhenDisabled={hasTooltip(tooltip)}
-        data-loading={isLoading || undefined}
-        onClick={onClick ? handleClick : undefined}
+        data-loading={busy || undefined}
+        onClick={handleClick}
         // Before the spread: an `aria-pressed` the types cannot see (a
         // library's `render` merge) is not dropped by an unset `pressed`.
         aria-pressed={pressed}
@@ -397,12 +460,21 @@ function Button({
         // how ButtonGroup tells a segment from the hidden spans a library adds.
         data-button-group-segment=""
       >
-        {isLoading ? (
+        {looksLoading ? (
           iconOnly ? (
-            <Icon icon={refreshIcon} className="animate-spin" />
+            <Icon icon={refreshIcon} className={spinnerClass} />
+          ) : aspect === "picture" ? (
+            <>
+              {children}
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <span className="flex rounded-full bg-popover p-sm text-popover-foreground transition-opacity starting:opacity-0">
+                  <Icon icon={refreshIcon} className={spinnerClass} />
+                </span>
+              </span>
+            </>
           ) : (
             <>
-              <Icon icon={refreshIcon} className="animate-spin" />
+              <Icon icon={refreshIcon} className={spinnerClass} />
               {children}
             </>
           )
