@@ -8729,7 +8729,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `surface-parts:no-spacing-in-feature-css` — `plugins/gallery/web/components/feed-view.css` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/canvas/web/components/pair-tag.css` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/canvas/web/components/model-mark.css` (local-part)
-          - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/gallery/web/components/gallery-sources.tsx` (debt)
       - Plugins:
         - **`canvas`** — Image Studio's canvas and its image pieces: the image peek pane (/images/image/:imageId — one generated image beside whatever named it: the picture, opening the viewer, and its details; a header button copies its id; Expand is its canvas), the canvas pane (/images/canvas/:requestId;image;open — the request's images large on a stage, the focused one ringed — a comparison one column per (model, quality) pair, continued only from the result the user picks; its prompt and settings; the Studio thread's requests as a strip of steps, a new one taking the stage; the thread beside it, or an empty composer whose first send starts it about the request; ← Gallery and Esc back), StudioGallery (the image viewer every Studio picture opens — the open image held in the pane's `;open` (viewerParam), so it is a link — extended with Copy id, Iterate — the image's canvas, focused on it — Remix — the same prompt, model and settings as a new request, toasted with Open, drawn disabled with why while the Studio cannot generate — Move to trash, and an Info panel: prompt, conversation, settings, the account billed, lineage; a trashed image offers Restore and Delete permanently instead, its Info marked In the trash), useRestoreImage / usePurgeImage (the one restore and confirmed-purge paths of a trashed image, shared with the gallery's tiles), StudioPicture (one generated image: sheened while made, its bytes once ready, why in words when it failed), useRemix (blocked, with why, while the Studio cannot generate), the generation read every making surface shares — useModelAccess (the catalog beside auth's state and the default model, and whether this host can generate — not on a host without the computer, the generate endpoint being needsMachine, where the catalog's models are listed for show) and useGenerationBlocked (why a making action cannot run now: Remix and Use as reference, disabled with it) — and the (model, quality) pair helpers: the selection's wording (selectionLabel), each pair's colour dot (PairSwatch) and tile tag (PairTag), and a model's mark at a glance (ModelMark: its catalog emoji and short word, 🍌 3).
           - Web:
@@ -8746,7 +8745,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "image-studio-image-peek"
               - `canvasPane.Actions` "back-to-gallery" → `BackToGallery`
               - `imagePeekPane.Actions` "copy-id" → `CopyImageIdAction`
-            - Uses: 61 symbols — full list in [`plugins/apps/plugins/image-studio/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/image-studio/plugins/canvas/REFERENCE.md)
+            - Uses: 64 symbols — full list in [`plugins/apps/plugins/image-studio/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/image-studio/plugins/canvas/REFERENCE.md)
               - `primitives/pane` ×8
               - `primitives/overlay/image-viewer` ×6
               - `infra/endpoints` ×5
@@ -8768,8 +8767,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/script-var.defineScriptVar`
+              - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
+              - `primitives/dom/element-size.useResizeObserver`
+              - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/icon-button.IconButton`
               - `primitives/loading.Loading`
               - `primitives/overlay/imperative-dialog/confirm.useConfirmDialog`
@@ -8855,10 +8857,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tile-actions` "reference" → `UseAsReferenceTileAction`
               - `tile-actions` "trash" → `TrashTileAction`
               - `tile-actions` "purge" → `PurgeTileAction`
-            - Uses: 106 symbols — full list in [`plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md`](../plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md)
+            - Uses: 108 symbols — full list in [`plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md`](../plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md)
               - `apps/image-studio/canvas` ×29
               - `primitives/css/ui-kit` ×21
-              - `primitives/data-view` ×20
+              - `primitives/data-view` ×21
               - `infra/endpoints` ×4
               - `primitives/kept-state` ×4
               - `primitives/pane` ×4
@@ -8870,6 +8872,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/fill.Fill`
+              - `primitives/css/grid.Grid`
               - `primitives/css/line.Line`
               - `primitives/css/pin.Pin`
               - `primitives/css/script-var.defineScriptVar`
@@ -45172,7 +45175,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Exemptions:
                 - Exempted by:
                   - `apps/desktop` (3 debt)
-                  - `apps/image-studio` (1 debt)
                   - `apps/plugin-studio` (2 debt)
                   - `apps/sonata` (1 debt)
                   - `conversations` (2 debt)
@@ -65251,8 +65253,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Grid`
               - `gridFullRowClass`
           - Cross-plugin:
-            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
-              - `apps` ×23
+            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
+              - `apps` ×24
               - `primitives` ×9
               - `conversations` ×4
               - `debug` ×4
@@ -65949,9 +65951,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 119 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 120 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
               - `conversations` ×34
-              - `apps` ×32
+              - `apps` ×33
               - `primitives` ×20
               - `debug` ×9
               - `page` ×5
@@ -67410,6 +67412,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CoverFrame`
           - `coverHeldAttr`
           - `coverHoverGroup`
+          - `coverRevealClass`
           - `CreateButton`
           - `DATA_VIEW_HEADER_OFFSET_VAR`
           - `DataView`
@@ -68183,8 +68186,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `DataViewSlots.View` "Masonry" → `MasonryView`
               - `DataViewSlots.Setting` "data-view.masonry-zoom" → `ZoomSetting`
-            - Uses: 65 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md)
-              - `primitives/data-view` ×34
+            - Uses: 66 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md)
+              - `primitives/data-view` ×35
               - `primitives/dom/auto-scroll` ×4
               - `primitives/dom/focus-group` ×3
               - `primitives/dom/element-size` ×2
@@ -69028,9 +69031,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserverSet`
               - `useScrollerPlacement`
           - Cross-plugin:
-            - Imported by: 60 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 61 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×29
-              - `apps` ×20
+              - `apps` ×21
               - `shell` ×2
               - `active-data/go`
               - `apps-core/phone-actions`
@@ -69559,8 +69562,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 71 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
-              - `apps` ×30
+            - Imported by: 72 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+              - `apps` ×31
               - `primitives` ×21
               - `page` ×7
               - `conversations` ×4

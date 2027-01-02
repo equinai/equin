@@ -242,9 +242,9 @@ whether Chrome moves the focus then.
     - `useScrollsSideways`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --space-sm`
-  - Imported by: 119 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 120 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×34
-    - `apps` ×32
+    - `apps` ×33
     - `primitives` ×20
     - `debug` ×9
     - `page` ×5

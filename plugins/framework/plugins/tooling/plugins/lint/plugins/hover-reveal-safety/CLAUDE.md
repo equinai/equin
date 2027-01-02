@@ -42,7 +42,6 @@ either rule.
 - Exemptions:
   - Exempted by:
     - `apps/desktop` (3 debt)
-    - `apps/image-studio` (1 debt)
     - `apps/plugin-studio` (2 debt)
     - `apps/sonata` (1 debt)
     - `conversations` (2 debt)

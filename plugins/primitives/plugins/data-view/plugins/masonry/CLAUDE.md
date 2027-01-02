@@ -175,8 +175,8 @@ and `masonry/thousands` (3000, for scroll performance).
   - Contributes:
     - `DataViewSlots.View` "Masonry" → `MasonryView`
     - `DataViewSlots.Setting` "data-view.masonry-zoom" → `ZoomSetting`
-  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×34
+  - Uses: 66 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×35
     - `primitives/dom/auto-scroll` ×4
     - `primitives/dom/focus-group` ×3
     - `primitives/dom/element-size` ×2

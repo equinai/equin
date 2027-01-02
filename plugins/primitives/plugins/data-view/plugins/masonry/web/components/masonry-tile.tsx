@@ -13,6 +13,7 @@ import type { StopActivation } from "@plugins/primitives/plugins/dom/plugins/foc
 import {
   coverHeldAttr,
   coverHoverGroup,
+  coverRevealClass,
   rowStopElementProps,
   useDataViewRowStop,
 } from "@plugins/primitives/plugins/data-view/web";
@@ -34,15 +35,6 @@ const PRIMARY_INSET: CSSProperties = {
   bottom: PRIMARY_INSET_LEN,
   right: PRIMARY_INSET_LEN,
 };
-
-/**
- * The caption: information, shown while the tile is hovered (or held by
- * another surface's hover, or focused). On touch nothing hovers, so it is
- * shown at rest — a full-stage tile on a phone is a column or two wide, room
- * enough for its words (dense and sheet tiles draw no caption at all).
- */
-const ON_HOVER =
-  "opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100 group-data-[cover-held=true]/cover:opacity-100 group-focus-visible/cover:opacity-100 touch:opacity-100";
 
 /** A tile's item actions, already split by the zone rule (the gallery card's arms). */
 export interface MasonryTileActions {
@@ -80,7 +72,8 @@ export interface MasonryTileProps {
  * One masonry tile: a box placed by the layout's numbers, its picture filling
  * it, and its chrome over the picture — by stage:
  *
- * - `full`: the caption over a scrim at the foot and the badge, on hover;
+ * - `full`: the caption over a scrim at the foot and the badge, on hover (at
+ *   rest on touch: a full-stage tile on a phone has room for its words);
  *   the actions top-right (resting ones always) and the primary bottom-right;
  * - `dense`: the actions only;
  * - `sheet`: nothing at rest — a contact sheet is pictures alone; its
@@ -166,14 +159,14 @@ export function MasonryTile({
             <Layer
               decorative
               style={corners}
-              className={cn("bg-cover-scrim", ON_HOVER)}
+              className={cn("bg-cover-scrim", coverRevealClass)}
               {...dataPart("dv.cover-scrim")}
             />
             <Pin
               to="bottom-left"
               style={CAPTION_INSET}
               decorative
-              className={ON_HOVER}
+              className={coverRevealClass}
             >
               {caption}
             </Pin>

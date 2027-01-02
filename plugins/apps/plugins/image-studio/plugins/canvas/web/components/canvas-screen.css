@@ -63,13 +63,16 @@
   text-align: center;
 }
 
-/* The thread's steps, oldest first. */
+/* The thread's steps, oldest first: centred while they fit; `safe`, so a long
+   thread starts at its first step instead of overflowing both ways (what
+   overflows to the left no scroll reaches). Chrome before 115 has no `safe`
+   and keeps the plain line. */
 .studio-history {
   display: flex;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   gap: var(--space-xs);
-  overflow-x: auto;
 }
 .studio-history-item {
   display: flex;

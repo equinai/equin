@@ -4,9 +4,11 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 // Local part `PhotoMasonry` (surface parts, kind "local-part").
 //
 // Why no shared part fits: photos at their own shapes flow down two columns
-// (CSS multi-column). No part or layout primitive is a masonry: `Grid` cells
-// share one height per row. A column flow has no row gap either, so each
-// tile carries the space under it.
+// (CSS multi-column). `Grid` cells share one height per row, and DataView's
+// masonry view picks its columns, gap and corners from a zoom and draws rows
+// only, where this wall is two columns at every width ending on a tile that
+// is no record (task-1798846997-t1iuz6). A column flow has no row gap either,
+// so each tile carries the space under it.
 
 /**
  * Two columns of tiles at their own heights, a step in from the surface's

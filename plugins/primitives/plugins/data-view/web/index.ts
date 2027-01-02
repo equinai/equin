@@ -141,6 +141,7 @@ export {
   CoverFrame,
   coverHoverGroup,
   coverHeldAttr,
+  coverRevealClass,
   coverDetailClass,
 } from "./components/cover-frame";
 export type { CoverFrameProps } from "./components/cover-frame";

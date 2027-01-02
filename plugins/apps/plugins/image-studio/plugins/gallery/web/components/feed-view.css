@@ -1,9 +1,11 @@
 /* The Feed: one column of batches, each a header over a justified row. */
 .studio-feed {
   /* One centred column, at most 1000px wide. */
-  display: grid;
-  grid-template-columns: minmax(0, 1000px);
-  justify-content: center;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1000px;
+  margin-inline: auto;
   row-gap: 28px;
 }
 .studio-feed-batch {
@@ -35,11 +37,6 @@
   border-radius: 14px;
   background: var(--card);
   padding: 12px;
-}
-.studio-feed-lanes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 .studio-feed-lane {
   display: flex;

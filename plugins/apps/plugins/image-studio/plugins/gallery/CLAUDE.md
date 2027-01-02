@@ -33,10 +33,10 @@ The gallery pane (`/images`, the app's index).
     - `tile-actions` "reference" → `UseAsReferenceTileAction`
     - `tile-actions` "trash" → `TrashTileAction`
     - `tile-actions` "purge" → `PurgeTileAction`
-  - Uses: 106 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 108 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/image-studio/canvas` ×29
     - `primitives/css/ui-kit` ×21
-    - `primitives/data-view` ×20
+    - `primitives/data-view` ×21
     - `infra/endpoints` ×4
     - `primitives/kept-state` ×4
     - `primitives/pane` ×4
@@ -48,6 +48,7 @@ The gallery pane (`/images`, the app's index).
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/fill.Fill`
+    - `primitives/css/grid.Grid`
     - `primitives/css/line.Line`
     - `primitives/css/pin.Pin`
     - `primitives/css/script-var.defineScriptVar`

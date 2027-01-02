@@ -6,6 +6,7 @@ import {
   ResourceErrorInline,
   foldResource,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -29,6 +30,7 @@ import type { GeneratedImageRow, ImageRequestRow } from "../internal/types";
 import { StudioGallery } from "../internal/studio-gallery";
 import { formatDuration, qualityWord } from "../internal/format";
 import { selectionLabel } from "../internal/pairs";
+import { useStageStepInView } from "../internal/use-stage-step-in-view";
 import { PairSwatch, usePairNames } from "./pair-tag";
 import {
   billedWords,
@@ -515,10 +517,36 @@ function Steps({
     }
   }, [last, setParams]);
   if (steps.length < 2) return null;
+  return <StepStrip steps={steps} current={current} />;
+}
+
+/** Two steps or more, side by side: the one on stage ringed and kept in view. */
+function StepStrip({
+  steps,
+  current,
+}: {
+  steps: readonly Step[];
+  current: string;
+}): ReactNode {
+  const setParams = canvasPane.useSetParams();
+  const strip = useRef<HTMLElement>(null);
+  const stageStep = useRef<HTMLDivElement>(null);
+  useStageStepInView(strip, stageStep, current);
   return (
-    <div className="studio-history" role="list" aria-label="History">
+    <Scroll
+      ref={strip}
+      axis="x"
+      className="studio-history"
+      role="list"
+      aria-label="History"
+    >
       {steps.map((step, k) => (
-        <div key={step.id} className="studio-history-item" role="listitem">
+        <div
+          key={step.id}
+          ref={step.id === current ? stageStep : undefined}
+          className="studio-history-item"
+          role="listitem"
+        >
           {k > 0 ? (
             <Icon icon={arrowIcon} className="text-faint-foreground" />
           ) : null}
@@ -536,7 +564,7 @@ function Steps({
           </button>
         </div>
       ))}
-    </div>
+    </Scroll>
   );
 }
 

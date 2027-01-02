@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -203,14 +204,14 @@ function Batch({
     return (
       <section className="studio-feed-batch studio-feed-card">
         {options.renderHeader(batch.entries.map((e) => e.row))}
-        <div className="studio-feed-lanes">
+        <Grid minCellWidth="170px" mode="fit" gap="smd">
           {lanes.map((lane) => (
             <div key={lane.key} className="studio-feed-lane">
               {options.renderLaneHeader?.(lane.entries.map((e) => e.row))}
               <div className="studio-feed-row">{lane.entries.map(tile)}</div>
             </div>
           ))}
-        </div>
+        </Grid>
       </section>
     );
   }

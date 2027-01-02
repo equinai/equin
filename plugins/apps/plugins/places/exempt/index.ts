@@ -50,11 +50,12 @@ export default [
     tried: [
       {
         part: "primitives/data-view/masonry",
-        fits: "task-1797258525-ufs4o7",
+        lacks:
+          "the masonry view picks its column count, gap and corners from a zoom in px, draws rows only and is a whole DataView; the photos are two columns at every width, an xs gap apart, ending on a tile that is no record (task-1798846997-t1iuz6)",
       },
     ],
     reason:
-      "Photos at their own shapes in two flowing columns: no part or layout primitive is a masonry, and a column flow has no row gap.",
+      "A card's photo wall: at most ten photos at their own shapes in two flowing columns at every width, ending on a link tile that is no record.",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",

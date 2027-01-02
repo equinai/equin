@@ -29,6 +29,17 @@ export const coverHoverGroup = "group/cover";
 export const coverHeldAttr = "data-cover-held";
 
 /**
+ * For words or a mark lying ON a cover (a tile's caption, its corner mark):
+ * hidden at rest, shown with the cover's hover look — its
+ * {@link coverHoverGroup} hovered, held ({@link coverHeldAttr}) or focused —
+ * and at rest on touch, where nothing hovers. Information, never a control: it
+ * is click-through shown or hidden, so a click lands on the cover under it. A
+ * control over a cover is a `RowActions` (`primitives/row-actions`).
+ */
+export const coverRevealClass =
+  "pointer-events-none opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100 group-data-[cover-held=true]/cover:opacity-100 group-focus-visible/cover:opacity-100 touch:opacity-100";
+
+/**
  * For a cover's DETAIL (a badge, a caption): shown on the card-sized cover,
  * hidden on a list row's thumbnail and a contact sheet's cell, where it would
  * cover the picture. A cover

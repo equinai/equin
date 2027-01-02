@@ -28,7 +28,6 @@ Rules:
     - `surface-parts:no-spacing-in-feature-css` — `plugins/gallery/web/components/feed-view.css` (local-part)
     - `surface-parts:no-spacing-in-feature-css` — `plugins/canvas/web/components/pair-tag.css` (local-part)
     - `surface-parts:no-spacing-in-feature-css` — `plugins/canvas/web/components/model-mark.css` (local-part)
-    - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/gallery/web/components/gallery-sources.tsx` (debt)
 - Sub-plugins:
   - **`canvas`** — Image Studio's canvas and its image pieces: the image peek pane (/images/image/:imageId — one generated image beside whatever named it: the picture, opening the viewer, and its details; a header…
   - **`gallery`** — Image Studio's gallery (/images): every generated image as one live DataView over ONE source, image-gen.images — its views are filters over it: All, Mine (origin is studio), From agents (origin is…

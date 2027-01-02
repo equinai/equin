@@ -907,7 +907,7 @@
       "label": "size pill",
       "mock": ".ctrls > span > .pill",
       "nth": 0,
-      "app": ".studio-composer [aria-label^=\"Size:\"]",
+      "app": ".studio-composer [aria-label^=\"Format:\"]",
       "appNth": 0,
       "props": [
         "height",

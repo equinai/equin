@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  coverRevealClass,
   defineDataView,
   fieldOverrides,
   liveDataSource,
@@ -57,17 +58,11 @@ const overrides = fieldOverrides(generatedImages, {
 });
 
 /**
- * The corner mark's reveal: with the masonry tile's cover hover look (hovered,
- * held by another surface's hover, or focused) — and at rest on touch, where
- * nothing hovers (as the caption is).
- */
-const MODEL_ON_HOVER =
-  "opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100 group-data-[cover-held=true]/cover:opacity-100 group-focus-visible/cover:opacity-100 touch:opacity-100";
-
-/**
  * A tile: the picture, its top-left corner while tiles are big enough for
- * it (an agent's mark, then — on hover — the model's, "🍌 3"), and — for a comparison's picture in the Grid — its (model,
- * quality) pair on its bottom-left corner.
+ * it (an agent's mark, then the model's, "🍌 3", with the Grid tile's cover
+ * hover look; the Feed's tiles have none, so there it shows on touch only),
+ * and — for a comparison's picture in the Grid — its (model, quality) pair on
+ * its bottom-left corner.
  */
 function renderTile(
   row: unknown,
@@ -86,7 +81,7 @@ function renderTile(
               <Icon icon={agentIcon} className="size-3.5" />
             </span>
           ) : null}
-          <span className={MODEL_ON_HOVER}>
+          <span className={coverRevealClass}>
             <ModelMark modelId={image.model} quality={image.settings.quality} />
           </span>
         </span>

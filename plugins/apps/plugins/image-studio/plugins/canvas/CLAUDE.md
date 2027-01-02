@@ -30,7 +30,7 @@ The canvas pane (`/images/canvas/:requestId;image`) and the Studio's picture pie
     - `Pane.Register` "image-studio-image-peek"
     - `canvasPane.Actions` "back-to-gallery" → `BackToGallery`
     - `imagePeekPane.Actions` "copy-id" → `CopyImageIdAction`
-  - Uses: 61 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×8
     - `primitives/overlay/image-viewer` ×6
     - `infra/endpoints` ×5
@@ -52,8 +52,11 @@ The canvas pane (`/images/canvas/:requestId;image`) and the Studio's picture pie
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/script-var.defineScriptVar`
+    - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
+    - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/icon-button.IconButton`
     - `primitives/loading.Loading`
     - `primitives/overlay/imperative-dialog/confirm.useConfirmDialog`

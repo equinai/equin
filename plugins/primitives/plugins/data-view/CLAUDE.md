@@ -3837,6 +3837,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `CoverFrame`
     - `coverHeldAttr`
     - `coverHoverGroup`
+    - `coverRevealClass`
     - `CreateButton`
     - `DATA_VIEW_HEADER_OFFSET_VAR`
     - `DataView`

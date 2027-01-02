@@ -23,10 +23,6 @@ export default [
     part: "CanvasStage",
     tried: [
       {
-        part: "primitives/css/scroll",
-        fits: "task-1797258531-wy9cuc",
-      },
-      {
         part: "primitives/css/column",
         lacks:
           "Column stacks a rigid header, a scrolling body and a rigid footer; the stage sizes its images to fit the room left by the caption and the history strip, inset from the thread beside it",
@@ -56,10 +52,6 @@ export default [
     kind: "local-part",
     part: "ComparisonCard",
     tried: [
-      {
-        part: "primitives/css/grid",
-        fits: "task-1797258528-7ldze9",
-      },
       {
         part: "primitives/css/surface-parts",
         lacks:
@@ -103,13 +95,5 @@ export default [
     ],
     reason:
       "A model's mark (its emoji and short word) in a tile's top-left corner: a glass chip over the image, its content inset from its rounded ends.",
-  },
-  {
-    rule: "hover-reveal-safety/no-hand-hover-reveal",
-    paths: ["plugins/gallery/web/components/gallery-sources.tsx"],
-    kind: "debt",
-    task: "task-1797265985-8ifqw1",
-    reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
   },
 ] satisfies Exemptions;
