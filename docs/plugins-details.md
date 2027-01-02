@@ -19121,9 +19121,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/crossapp.css` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/dataview.css` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/story/plugins/essay/web/components/story-essay.css` (local-part)
-          - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
-          - `css:no-hand-built-shape:sideways-scroll` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
-          - `css:no-hand-built-shape:hover-reveal` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
+          - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/privacy/web/components/privacy.css` (local-part)
           - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/tips/web/components/tips.css` (local-part)
       - Plugins:

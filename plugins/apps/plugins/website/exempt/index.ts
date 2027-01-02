@@ -73,30 +73,27 @@ export default [
     paths: [
       "plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts",
     ],
-    kind: "debt",
-    task: "task-1798849948-r97r20",
-    reason:
-      "The data-views essay's picture of the Claude app, ported verbatim from its prototype (proto-1794207359-w7ez6h) as HTML its script writes inside a shadow root, where no React part renders: Grid cannot draw it. A local part once the check accepts one on a module.",
-  },
-  {
-    rule: "css:no-hand-built-shape:sideways-scroll",
-    paths: [
-      "plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts",
+    kind: "local-part",
+    part: "ClaudeAppPicture",
+    tried: [
+      {
+        part: "primitives/css/grid",
+        lacks:
+          "a way to draw it here: the picture is HTML its script writes inside a shadow root, where no React part renders",
+      },
+      {
+        part: "primitives/css/scroll",
+        lacks:
+          "a way to draw it here: the picture is HTML its script writes inside a shadow root, where no React part renders",
+      },
+      {
+        part: "primitives/hover-reveal",
+        lacks:
+          "a way to draw it here: the picture is HTML its script writes inside a shadow root, where no React part renders",
+      },
     ],
-    kind: "debt",
-    task: "task-1798849948-r97r20",
     reason:
-      "The data-views essay's picture of the Claude app, ported verbatim from its prototype (proto-1794207359-w7ez6h) as HTML its script writes inside a shadow root, where no React part renders: Scroll cannot draw it. A local part once the check accepts one on a module.",
-  },
-  {
-    rule: "css:no-hand-built-shape:hover-reveal",
-    paths: [
-      "plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts",
-    ],
-    kind: "debt",
-    task: "task-1798849948-r97r20",
-    reason:
-      "The data-views essay's picture of the Claude app, ported verbatim from its prototype (proto-1794207359-w7ez6h) as HTML its script writes inside a shadow root, where no React part renders: hover-reveal cannot draw it. A local part once the check accepts one on a module.",
+      "The data-views essay's picture of the Claude app, ported verbatim from its prototype (proto-1794207359-w7ez6h): an illustration of another product's UI.",
   },
   {
     rule: "surface-parts:no-spacing-in-feature-css",
