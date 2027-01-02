@@ -87,9 +87,11 @@ owed 0): a padder is no region. The few that only make room beside the
 content say `inherit` for what is owed (listed in surface-parts' doc).
 
 Floors: a pane root, `Part.Pane`'s box and an exhibit stage wear
-`part-owed-floor` (owed = `var(--pane-inset, var(--chrome-pad-x))`); `:root`
-and a theme scope outside every surface owe the chrome pad; a theme scope
-inside a surface inherits what that surface says.
+`part-owed-floor` (owed = `var(--pane-inset, var(--chrome-pad-x))`). Outside
+every surface nothing says what is owed: each reader falls back to the chrome
+pad (`var(--part-owed-start, var(--chrome-pad-x))`) of the theme scope it
+stands in. A theme scope's root declares nothing, so inside a surface it
+inherits what that surface says.
 
 **The block distance** (`--part-out-block-*`) is the protocol's block half, and
 the only block number anything reads: every box that pads a region on the block

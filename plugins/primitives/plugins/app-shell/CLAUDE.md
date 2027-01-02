@@ -414,8 +414,8 @@ and answers in a panel.
     - `useRecordBrandDrawn`
     - `useSidebarDrawnOn`
 - Cross-plugin:
-  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×7
+  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/density` ×8
     - `ui/tokens/sidebar-metrics` ×5
     - `ui/tokens/top-search` ×5
     - `ui/tokens/sidebar-palette` ×4

@@ -83,6 +83,8 @@ import type {
 } from "./types";
 import { useDataTable } from "./use-data-table";
 import {
+  PART_OWED_END,
+  PART_OWED_START,
   partOutEdgeEndVar,
   partOutEdgeStartVar,
   partOwedEndVar,
@@ -285,8 +287,8 @@ const ROW_HIGHLIGHT: Record<DataTablePresentation, string> = {
  *  `part-at-text`, pays: 0 in a region that paid, the surface's text distance
  *  in one that did not, the pane's edge in a bare pane, the chrome pad outside
  *  every surface). */
-const OWED_START = "var(--part-owed-start)";
-const OWED_END = "var(--part-owed-end)";
+const OWED_START = PART_OWED_START;
+const OWED_END = PART_OWED_END;
 /**
  * An outline row is the tree row's pill ON the text edge: what is owed is its margin
  * (the pill starts where a `part-at-text` band's content does), and the pill

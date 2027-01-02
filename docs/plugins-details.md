@@ -13682,6 +13682,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-md`
               - `ui/tokens/density --space-xs`
@@ -16140,9 +16141,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `toLinkText`
               - `updateSong`
           - Cross-plugin:
-            - Uses tokens: 33 vars — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
+            - Uses tokens: 34 vars — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
               - `ui/tokens/categorical` ×10
-              - `ui/tokens/density` ×9
+              - `ui/tokens/density` ×10
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/color-palette` ×5
               - `ui/tokens/shape` ×2
@@ -22992,6 +22993,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/color-palette --destructive-solid-foreground`
       - `ui/tokens/color-palette --foreground`
       - `ui/tokens/color-palette --muted-foreground`
+      - `ui/tokens/density --chrome-pad-x`
       - `ui/tokens/density --control-gap-sm`
       - `ui/tokens/density --space-sm`
       - `ui/tokens/shape --pill-pad-extra`
@@ -23356,6 +23358,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --primary-text`
           - `ui/tokens/color-palette --success`
+          - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/font-family --font-mono`
@@ -23810,6 +23813,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/color-palette --subtle-foreground`
           - `ui/tokens/color-palette --success`
+          - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/density --space-xs`
           - `ui/tokens/font-family --font-mono`
           - `ui/tokens/type-scale --font-weight-normal`
@@ -64232,8 +64236,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useRecordBrandDrawn`
           - `useSidebarDrawnOn`
       - Cross-plugin:
-        - Uses tokens: 23 vars — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `ui/tokens/density` ×7
+        - Uses tokens: 24 vars — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `ui/tokens/density` ×8
           - `ui/tokens/sidebar-metrics` ×5
           - `ui/tokens/top-search` ×5
           - `ui/tokens/sidebar-palette` ×4
@@ -65079,6 +65083,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Column`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --pad-row-x`
               - `ui/tokens/density --space-sm`
             - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/css/plugins/column/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/column/REFERENCE.md)
@@ -65421,6 +65426,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.Input`
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/density --chrome-pad-x`
           - Exemptions:
             - Exempts itself from:
               - `boundaries/no-platform-api` — `web/internal/build-measurer-page.ts`, `web/internal/build-page.ts`, `web/internal/measure-page.ts` (debt)
@@ -66327,6 +66334,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PartStateProps`
             - Exports (values):
               - `Part`
+              - `PART_OWED_END`
+              - `PART_OWED_START`
               - `partOutEdgeEndVar`
               - `partOutEdgeStartVar`
               - `partOwedEndVar`
@@ -66336,10 +66345,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/surface-parts` ×51
               - `ui/tokens/density` ×10
               - `ui/tokens/color-palette` ×7
-            - Imported by: 47 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 48 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `apps` ×16
               - `debug` ×11
-              - `primitives` ×5
+              - `primitives` ×6
               - `tasks` ×5
               - `conversations` ×4
               - `auth` ×2
@@ -67091,12 +67100,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 57 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses: 59 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `primitives/css/ui-kit` ×13
+          - `primitives/css/surface-parts` ×6
           - `primitives/dom/focus-group` ×5
           - `primitives/multi-select` ×5
           - `primitives/virtual-rows/row-fold` ×5
-          - `primitives/css/surface-parts` ×4
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
           - `primitives/dom/element-size` ×3
@@ -67127,11 +67136,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
           - `DataTable`
       - Cross-plugin:
-        - Uses tokens: 51 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses tokens: 52 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `ui/tokens/data-view` ×26
           - `ui/tokens/color-palette` ×9
+          - `ui/tokens/density` ×7
           - `ui/tokens/type-scale` ×7
-          - `ui/tokens/density` ×6
           - `ui/tokens/shape` ×2
           - `ui/tokens/font-family --letter-spacing`
         - Imported by:
@@ -67199,7 +67208,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
           - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-        - Uses: 212 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 213 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×31
           - `primitives/css/ui-kit` ×21
           - `primitives/data-view/view-core` ×12
@@ -67257,6 +67266,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/script-var.defineScriptVar`
           - `primitives/css/scroll.Scroll`
+          - `primitives/css/surface-parts.PART_OWED_START`
           - `primitives/css/surface.Surface`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
@@ -67809,9 +67819,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 143 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses tokens: 144 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `ui/tokens/data-view` ×92
-          - `ui/tokens/density` ×17
+          - `ui/tokens/density` ×18
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
           - `ui/tokens/shadow` ×5
@@ -68145,10 +68155,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `listMembers`
               - `useListStepper`
           - Cross-plugin:
-            - Uses tokens: 24 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses tokens: 25 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `ui/tokens/color-palette` ×9
               - `ui/tokens/data-view` ×6
-              - `ui/tokens/density` ×5
+              - `ui/tokens/density` ×6
               - `ui/tokens/shape` ×2
               - `ui/tokens/shadow --shadow-md`
               - `ui/tokens/type-scale --font-weight-medium`
@@ -68305,6 +68315,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/data-view --soft-thumb-radius`
               - `ui/tokens/data-view --soft-thumb-w`
               - `ui/tokens/data-view --title-cell-line-gap`
+              - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --space-xl`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/density --tree-pill-indent`
@@ -71160,6 +71171,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
+          - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
@@ -75849,6 +75861,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-sm`
               - `ui/tokens/density --space-xs`
@@ -80689,6 +80702,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/color-palette --primary`
+          - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --radius`
@@ -85322,9 +85336,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 390 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 391 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×92
-              - `primitives` ×76
+              - `primitives` ×77
               - `conversations` ×51
               - `ui` ×33
               - `debug` ×27

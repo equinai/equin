@@ -84,11 +84,7 @@ export function RecordedDetail({ view }: { view: VitalsView }) {
         ))}
       </Stack>
       <Stack gap="xs" className="border-t border-border pt-sm">
-        <Text
-          variant="caption"
-          tone="faint"
-          className="uppercase tracking-wide"
-        >
+        <Text variant="eyebrow" tone="faint">
           Where it goes
         </Text>
         <MachineUsageBreakdown />

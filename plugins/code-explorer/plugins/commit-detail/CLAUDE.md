@@ -92,6 +92,7 @@ DataView owns no scroll, and a nested one would bound its sticky toolbar.
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/color-palette --subtle-foreground`
     - `ui/tokens/color-palette --success`
+    - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/type-scale --font-weight-normal`

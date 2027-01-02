@@ -521,6 +521,7 @@ the common case.
     - `ui/tokens/color-palette --destructive-solid-foreground`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --control-gap-sm`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --pill-pad-extra`

@@ -225,13 +225,18 @@ function Section({
 }) {
   return (
     <div>
-      <div
-        className={`text-3xs uppercase tracking-wide ${
-          tone === "warn" ? STATUS_TONE_TEXT.attention : "text-muted-foreground"
-        }`}
+      <Text
+        as="div"
+        variant="eyebrow"
+        className={cn(
+          "text-3xs",
+          tone === "warn"
+            ? STATUS_TONE_TEXT.attention
+            : "text-muted-foreground",
+        )}
       >
         {label}
-      </div>
+      </Text>
       <div className="whitespace-pre-wrap">{children}</div>
     </div>
   );

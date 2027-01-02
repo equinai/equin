@@ -1,3 +1,4 @@
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import {
   isolatedExhibit,
   regionExhibit,
@@ -639,6 +640,84 @@ const placementsOnEdge = isolatedExhibit({
   },
 });
 
+// ── What is owed at a theme boundary ──────────────────────────────────
+//
+// Nothing declares a floor at a theme scope's root: outside every surface a
+// follower pays the chrome pad of the scope it stands in, and inside one the
+// scope changes nothing about what the surface says. Each scope here has a
+// chrome pad of its own, so a follower that read the wrong one is off.
+const SCOPE_PAD = 20;
+
+/** A theme scope's root with a chrome pad of its own, and a follower in it. */
+function Scoped({ id }: { id: string }) {
+  return (
+    <Theme
+      name="exhibit:floors"
+      surface="none"
+      className="[--chrome-pad-x:20px]"
+    >
+      <div className="part-at-text">
+        <Probe id={id} />
+      </div>
+    </Theme>
+  );
+}
+
+const floors = isolatedExhibit({
+  id: "surface-parts/floors",
+  label: "What a follower owes at a theme boundary, in and out of a surface",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <div>
+      <Probe id="origin" />
+      <Scoped id="bare" />
+      <div className="p-md">
+        <Probe id="padder" />
+        <Scoped id="in-padder" />
+      </div>
+      <div className="part-at-text">
+        <Probe id="follower" />
+        <Scoped id="in-follower" />
+      </div>
+      <div className="[--pane-inset:var(--document-pad-x)] part-owed-floor">
+        <Scoped id="in-pane" />
+        <div className="part-at-text">
+          <Scoped id="in-pane-follower" />
+        </div>
+        <div className="h-[80px]">
+          <Part.Pane layout="flow">
+            <Scoped id="in-flow" />
+          </Part.Pane>
+        </div>
+        <div className="h-[80px]">
+          <Part.Pane layout="fill">
+            <div>
+              <Scoped id="in-fill" />
+            </div>
+          </Part.Pane>
+        </div>
+      </div>
+    </div>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      // Outside every surface: the scope's own pad, not the page's.
+      at("bare", SCOPE_PAD),
+      // Inside a box that paid, or moved its content in: nothing more.
+      at("in-padder", 0, "padder"),
+      at("in-follower", 0, "follower"),
+      // Inside a surface: what the surface says.
+      at("in-pane", PANE_TEXT),
+      // A follower in it paid: a scope inside that one pays nothing again.
+      at("in-pane-follower", PANE_TEXT),
+      at("in-flow", PANE_TEXT),
+      at("in-fill", PANE_TEXT),
+      { kind: "noClip" },
+    ],
+  },
+});
+
 // ── Bars, cards, rhythm ───────────────────────────────────────────────
 
 // A card's text edge: its border, then the card inset (`partCardPadX`, 16).
@@ -1089,6 +1168,7 @@ export const proofExhibits: Exhibit[] = [
   virtualRows("surface-parts/virtual-rows-scrolled", true),
   ...regions,
   placementsOnEdge,
+  floors,
   cardHead,
   bars,
   cardBody,

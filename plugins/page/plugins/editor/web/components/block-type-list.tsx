@@ -258,8 +258,9 @@ export function BlockTypeList<E extends InsertEntry>({
           {section.label ? (
             <Text
               as="div"
-              variant="caption"
-              className="text-muted-foreground px-sm pt-xs font-medium uppercase tracking-wide"
+              variant="eyebrow"
+              tone="muted"
+              className="px-sm pt-xs font-medium"
             >
               {section.label}
             </Text>

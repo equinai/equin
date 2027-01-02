@@ -3608,7 +3608,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
     - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-  - Uses: 212 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 213 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×31
     - `primitives/css/ui-kit` ×21
     - `primitives/data-view/view-core` ×12
@@ -3666,6 +3666,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/script-var.defineScriptVar`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/surface-parts.PART_OWED_START`
     - `primitives/css/surface.Surface`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
@@ -4218,9 +4219,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 143 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 144 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×92
-    - `ui/tokens/density` ×17
+    - `ui/tokens/density` ×18
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10
     - `ui/tokens/shadow` ×5

@@ -19,6 +19,8 @@ export {
   type PartStateProps,
 } from "./internal/parts";
 export {
+  PART_OWED_END,
+  PART_OWED_START,
   partOutEdgeEndVar,
   partOutEdgeStartVar,
   partOwedEndVar,

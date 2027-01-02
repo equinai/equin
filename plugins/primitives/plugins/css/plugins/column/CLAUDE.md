@@ -114,6 +114,7 @@ task-1794239361-kagy27) until the host is a region owner.
     - `Column`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --pad-row-x`
     - `ui/tokens/density --space-sm`
   - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)

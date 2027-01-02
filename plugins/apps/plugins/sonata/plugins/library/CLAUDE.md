@@ -503,9 +503,9 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `toLinkText`
     - `updateSong`
 - Cross-plugin:
-  - Uses tokens: 33 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 34 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/categorical` ×10
-    - `ui/tokens/density` ×9
+    - `ui/tokens/density` ×10
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/color-palette` ×5
     - `ui/tokens/shape` ×2

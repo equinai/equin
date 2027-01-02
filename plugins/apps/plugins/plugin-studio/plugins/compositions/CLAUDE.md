@@ -157,6 +157,7 @@ are no per-interaction round-trips.
   - Uses tokens:
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-xs`

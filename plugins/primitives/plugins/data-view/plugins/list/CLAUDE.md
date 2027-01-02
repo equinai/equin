@@ -585,10 +585,10 @@ conditional hook.
     - `listMembers`
     - `useListStepper`
 - Cross-plugin:
-  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 25 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/color-palette` ×9
     - `ui/tokens/data-view` ×6
-    - `ui/tokens/density` ×5
+    - `ui/tokens/density` ×6
     - `ui/tokens/shape` ×2
     - `ui/tokens/shadow --shadow-md`
     - `ui/tokens/type-scale --font-weight-medium`

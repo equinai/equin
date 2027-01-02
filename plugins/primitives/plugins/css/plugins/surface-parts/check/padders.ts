@@ -329,6 +329,26 @@ function childOwedResets(css: string): Record<Side, Set<string>> {
   return out;
 }
 
+/** The one way a stylesheet reads what is owed: unset (outside every surface)
+ *  means the chrome pad of the theme scope the reader stands in. */
+function owedRead(side: Side): string {
+  return `var(--part-owed-${side}, var(--chrome-pad-x))`;
+}
+
+/**
+ * The reads of what is owed that do not fall back to the chrome pad. What is
+ * owed is unset outside every surface, so such a read pays nothing there (an
+ * unset variable drops the whole declaration).
+ */
+export function owedReadsWithoutFloor(css: string): string[] {
+  const code = withoutComments(css)
+    .replace(/\s+/g, " ")
+    .replace(/\( | (?=\))/g, (m) => m.trim());
+  return [...code.matchAll(/var\(--part-owed-(start|end)\b/g)]
+    .filter((m) => !code.startsWith(owedRead(m[1] as Side), m.index))
+    .map((m) => code.slice(m.index, m.index + 60));
+}
+
 /**
  * Whether a block that pads a side says what is still OWED inside it on that
  * side (the inset nobody applied yet). One of:
@@ -336,7 +356,7 @@ function childOwedResets(css: string): Record<Side, Set<string>> {
  *     follower inside it must not pay the surface's inset on top; a region
  *     class says the same);
  *   - it pays what is owed (the `text` placement): its padding on that side
- *     is exactly `var(--part-owed-<side>)`, read on itself, and a child rule
+ *     is exactly the read of it (`owedRead`), on itself, and a child rule
  *     that names the utility says `0px` (`clearedByChildren`);
  *   - its content edge is the region's (`padsBackStepOut`): what was owed
  *     still is;
@@ -354,8 +374,7 @@ function answersOwedFor(
   return (
     declares(block, `--part-owed-${side}`, ["0px", "inherit"]) ||
     padsBackStepOut(block, side) ||
-    (clearedByChildren &&
-      inlinePair(block, "padding")?.[i] === `var(--part-owed-${side})`)
+    (clearedByChildren && inlinePair(block, "padding")?.[i] === owedRead(side))
   );
 }
 

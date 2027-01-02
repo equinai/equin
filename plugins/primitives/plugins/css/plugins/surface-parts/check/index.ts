@@ -9,11 +9,15 @@ import type {
 import { spacingDeclarations } from "./css-spacing";
 import { debtOnlyShrinks } from "./debt-only-shrinks";
 import {
+  owedReadsWithoutFloor,
   padderCount,
   paddersWithoutOwed,
   paddersWithoutReset,
 } from "./padders";
 import { CSS_RULE } from "./rules";
+
+const PARTS_STYLESHEET_PATH =
+  "plugins/primitives/plugins/css/plugins/surface-parts/web/internal/parts.css";
 
 /**
  * `surface-parts:padders-reset` — every `@utility` of the app stylesheet that
@@ -37,6 +41,10 @@ import { CSS_RULE } from "./rules";
  * the content from the inset (both are padding), so a padder that says
  * `inherit` is a statement read by a reviewer, not a proof.
  *
+ * And a stylesheet reads what is owed with its floor: nothing says it outside
+ * every surface, so a read without the chrome-pad fallback pays nothing there
+ * (script reads it through `PART_OWED_START` / `_END`).
+ *
  * No flaw: CSS has no way to make one `@utility` include another's
  * declarations by construction, so the invariant spans declarations and is
  * checked rather than designed away.
@@ -44,7 +52,7 @@ import { CSS_RULE } from "./rules";
 const paddersReset: Check = {
   id: "surface-parts:padders-reset",
   description:
-    "every inline-padding @utility in app.css resets (or, a region, says its own padding as) the surface parts' step-out distances on each side it pads (--part-out-fill-start/-end, --part-out-edge-start/-end), and says what is still owed inside it (--part-owed-start/-end)",
+    "every inline-padding @utility in app.css resets (or, a region, says its own padding as) the surface parts' step-out distances on each side it pads (--part-out-fill-start/-end, --part-out-edge-start/-end), and says what is still owed inside it (--part-owed-start/-end); every read of what is owed falls back to the chrome pad",
   async run(): Promise<CheckResult> {
     const root = await getWorktreeRoot();
     const css = readFileSync(join(root, APP_STYLESHEET_PATH), "utf8");
@@ -55,6 +63,14 @@ const paddersReset: Check = {
         hint: "Update padders.ts in this check to the stylesheet's current shape.",
       };
     }
+    const parts = readFileSync(join(root, PARTS_STYLESHEET_PATH), "utf8");
+    const floorless = [css, parts].flatMap(owedReadsWithoutFloor);
+    if (floorless.length > 0)
+      return {
+        ok: false,
+        message: `${floorless.length} read(s) of what is owed have no floor: ${floorless.join(" | ")}`,
+        hint: `Outside every surface --part-owed-<side> is unset. Read it as "var(--part-owed-<side>, var(--chrome-pad-x))" in ${APP_STYLESHEET_PATH} and ${PARTS_STYLESHEET_PATH}.`,
+      };
     const missing = paddersWithoutReset(css);
     const owing = paddersWithoutOwed(css);
     if (missing.length === 0 && owing.length === 0) return { ok: true };
@@ -62,7 +78,7 @@ const paddersReset: Check = {
       owing.length === 0
         ? ""
         : `these @utility blocks pad a side of the inline axis without saying what is still owed inside them on that side: ${owing.join(", ")}`;
-    const owedHint = `For each side padded, add "--part-owed-<side>: 0px;" in the block that pads, in ${APP_STYLESHEET_PATH} (see "PART RESET" there): the box moved its content in, so a follower inside it (a DataView's band, a table's rows, a Loading skeleton) must not pay the surface's inset on top. A box whose padding is room beside its content and not the inset (a band's room for the floating action bar) says "--part-owed-<side>: inherit" instead: the follower inside still pays. A box that pays what is owed itself (padding exactly var(--part-owed-<side>)) is named in a ":where(.<name>) > *" rule that says 0px.`;
+    const owedHint = `For each side padded, add "--part-owed-<side>: 0px;" in the block that pads, in ${APP_STYLESHEET_PATH} (see "PART RESET" there): the box moved its content in, so a follower inside it (a DataView's band, a table's rows, a Loading skeleton) must not pay the surface's inset on top. A box whose padding is room beside its content and not the inset (a band's room for the floating action bar) says "--part-owed-<side>: inherit" instead: the follower inside still pays. A box that pays what is owed itself (padding exactly var(--part-owed-<side>, var(--chrome-pad-x))) is named in a ":where(.<name>) > *" rule that says 0px.`;
     if (missing.length === 0)
       return { ok: false, message: owedMessage, hint: owedHint };
     return {

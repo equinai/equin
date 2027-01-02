@@ -500,6 +500,8 @@ somehow is not.
     - `primitives/css/ui-kit.Input`
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/box-presence.generatesBox`
+- Cross-plugin:
+  - Uses tokens: `ui/tokens/density --chrome-pad-x`
 - Exemptions:
   - Exempts itself from:
     - `boundaries/no-platform-api` — `web/internal/build-measurer-page.ts`, `web/internal/build-page.ts`, `web/internal/measure-page.ts` (debt)

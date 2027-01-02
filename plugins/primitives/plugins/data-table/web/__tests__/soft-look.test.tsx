@@ -86,7 +86,7 @@ describe("DataTable soft presentation", () => {
     const box = document.querySelector<HTMLElement>('[data-part="t"]')!;
     // The box stands on what the surface still owes (a margin).
     expect(box.style.marginInline).toBe(
-      "var(--part-owed-start) var(--part-owed-end)",
+      "var(--part-owed-start, var(--chrome-pad-x)) var(--part-owed-end, var(--chrome-pad-x))",
     );
     expect(box.className).toContain("rounded-soft-frame");
     const grid = box.firstElementChild as HTMLElement;
@@ -123,7 +123,7 @@ describe("DataTable grid presentation (unchanged by soft)", () => {
       "calc(-1 * var(--part-out-edge-start)) calc(-1 * var(--part-out-edge-end))",
     );
     expect(box.style.getPropertyValue("--dt-owed-start")).toBe(
-      "calc(var(--part-out-edge-start) + var(--part-owed-start))",
+      "calc(var(--part-out-edge-start) + var(--part-owed-start, var(--chrome-pad-x)))",
     );
     const grid = box.firstElementChild as HTMLElement;
     // The grid look bleeds its rows without moving a column (data-table.css).

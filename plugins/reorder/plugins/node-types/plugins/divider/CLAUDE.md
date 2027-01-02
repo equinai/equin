@@ -63,6 +63,7 @@ insert popover, and contributes one `ReorderNodes.NodeType(...)` to the
   - Uses tokens:
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`

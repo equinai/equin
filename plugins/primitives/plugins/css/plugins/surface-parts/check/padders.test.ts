@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  owedReadsWithoutFloor,
   padderCount,
   paddersWithoutOwed,
   paddersWithoutReset,
@@ -250,7 +251,7 @@ describe("paddersWithoutOwed", () => {
   });
 
   test("a box that pays what is owed needs the child rule that clears it", () => {
-    const follower = `@utility at-text { padding-inline: var(--part-owed-start) var(--part-owed-end); }`;
+    const follower = `@utility at-text { padding-inline: var(--part-owed-start, var(--chrome-pad-x)) var(--part-owed-end, var(--chrome-pad-x)); }`;
     expect(paddersWithoutOwed(follower)).toEqual(["at-text"]);
     expect(
       paddersWithoutOwed(
@@ -265,6 +266,25 @@ describe("paddersWithoutOwed", () => {
          .host { :where(.at-text) > * { --part-owed-start: 0px; --part-owed-end: 0px; } }`,
       ),
     ).toEqual(["at-text"]);
+  });
+
+  test("a read of what is owed falls back to the chrome pad", () => {
+    expect(
+      owedReadsWithoutFloor(
+        `.a { padding-inline: var(--part-owed-start, var(--chrome-pad-x))
+               var(
+                 --part-owed-end,
+                 var(--chrome-pad-x)
+               ); }
+         /* var(--part-owed-start) in prose */
+         .b { --part-owed-start: 0px; }`,
+      ),
+    ).toEqual([]);
+    expect(
+      owedReadsWithoutFloor(
+        `.a { width: calc(1px + var(--part-owed-start)); margin-right: var(--part-owed-end, 0px); }`,
+      ),
+    ).toHaveLength(2);
   });
 
   test("a box that pads back what it stepped out by owes what the region did", () => {

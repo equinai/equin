@@ -441,12 +441,12 @@ step renders, to check a caller.
 
 - Description: Sortable/filterable flex-layout data table primitive.
 - Web:
-  - Uses: 57 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 59 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×13
+    - `primitives/css/surface-parts` ×6
     - `primitives/dom/focus-group` ×5
     - `primitives/multi-select` ×5
     - `primitives/virtual-rows/row-fold` ×5
-    - `primitives/css/surface-parts` ×4
     - `primitives/css/sticky/stack` ×3
     - `primitives/css/text` ×3
     - `primitives/dom/element-size` ×3
@@ -477,11 +477,11 @@ step renders, to check a caller.
     - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
     - `DataTable`
 - Cross-plugin:
-  - Uses tokens: 51 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 52 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×26
     - `ui/tokens/color-palette` ×9
+    - `ui/tokens/density` ×7
     - `ui/tokens/type-scale` ×7
-    - `ui/tokens/density` ×6
     - `ui/tokens/shape` ×2
     - `ui/tokens/font-family --letter-spacing`
   - Imported by:

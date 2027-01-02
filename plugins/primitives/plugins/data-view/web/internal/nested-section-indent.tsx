@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
+import { PART_OWED_START } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+
 /** Where a `part-at-text` band's content starts (its start-side inset): what
  *  is still owed here, in the surface parts' edge protocol. */
-const TEXT_START = "var(--part-owed-start)";
+const TEXT_START = PART_OWED_START;
 
 export interface NestedSectionIndentProps {
   /** The section's nesting depth (`DataViewSection.nesting.depth`); 0 renders

@@ -152,7 +152,11 @@ by that distance.
 ### The edge protocol
 
 Seven inherited variables say, at any element, where its region's edges are.
-Six are registered distances (syntax `*`, initial `0px`), one a keyword.
+Six are distances, one a keyword. The four step-out distances are registered
+(syntax `*`, initial `0px`); what is owed is not: outside every surface it is
+unset, and each reader falls back to the chrome pad
+(`var(--part-owed-start, var(--chrome-pad-x))`; script reads it through
+`PART_OWED_START` / `PART_OWED_END`).
 A distance is inherited as the expression its region wrote, never resolved
 on the region: one in container units (a `page` column, a `fill` pane's
 `contentInset`) is resolved by each reader against its own nearest
@@ -182,7 +186,7 @@ the truth about the box's surroundings:
 | a menu's body (`part-menu`, ui-kit's `app.css`: `OverlayPanel surface="menu"` behind `DropdownMenuContent`, its submenus and the context menus; `surface="listbox"` behind `SelectContent`, which adds `part-listbox`: text indent 0) | out-edge = its fill distance (`xs`), out-fill 0, owed 0, `--part-end: closed`. Beside the protocol: `--part-out-block-*` (its block padding: what its strips, fades and a search field reach across) and `--part-text-indent-*` (the row pad: how far in the rows' text is) |
 | a popover's body on a stylesheet part (ui-kit's `app.css`, behind `PopoverContent`, `HoverPopover`, `FloatingSurface`, `InlinePopover` with no `layout` or `layout="rows"`, `FloatingAction`): `part-popover` (the `flow` layout: the theme's popover pad on every side), `part-bare` (the `fill` layout: no inset), `part-menu` (the `rows` layout; with `part-listbox`, text indent 0, the `snug` layout and adaptive-bar's overflow panel), `part-capsule` (the pill floating action bar: `2xs`) | out-edge = its pad, out-fill 0, owed 0, `--part-end: closed`, `--part-out-block-*` = its block pad, text indent 0 (the row pad in `part-menu`) |
 | a dialog's body (`part-dialog`: `DialogContent`, `BottomSheet layout="dialog"`; `lg`), a card tooltip's (`part-tooltip-card`: `tooltipCardPad`, default `sm`), a picker popover's (`part-picker`, the `picker` layout: `popoverPickerPad`, default `sm`, text indent one row pad) | the same: out-edge = its pad, owed 0, closed, `--part-out-block-*` = its pad. Every floating panel is one of these rows |
-| a region opener that is no floating panel (ui-kit's `app.css`; the plan's task 7): `part-column` (a region of `Column inset`: `sm` on every side, text indent one row pad; it does not say the block distance), `part-inspector` (the inspector section card's body: `lg`, inline only), `part-detail-stack` (the `detail-sections` stack: `lg` on every side), and `part-bare` again (a detail stack in a pane that already placed its content) | out-edge = its pad, out-fill 0, owed 0, `--part-end: closed`, text indent as said. A theme scope root inside one inherits what is owed |
+| a region opener that is no floating panel (ui-kit's `app.css`; the plan's task 7): `part-column` (a region of `Column inset`: `sm` on every side, text indent one row pad; it does not say the block distance), `part-inspector` (the inspector section card's body: `lg`, inline only), `part-detail-stack` (the `detail-sections` stack: `lg` on every side), and `part-bare` again (a detail stack in a pane that already placed its content) | out-edge = its pad, out-fill 0, owed 0, `--part-end: closed`, text indent as said |
 | every box that pads a region on the block axis: the panel bodies above, a part region, the region classes that pad both axes | `--part-out-block-start` / `-end`: **the block distance**, how far out the padded box's edge is on the block axis. Unregistered: unset where nobody padded |
 | a box inside a surface that is a region at its own step (`part-inset-x-2xs`, `-x-xs`, `-x-sm`, `part-inset-md`, `part-inset-rows-sm`, `part-inset-document`; ui-kit's `app.css`). **Debt**, one class per site, written only by spacing-debt files and refused in feature code like `part-at-*`: each site wants a surface instead. Never vocabulary for a new box | out-edge = its pad, out-fill 0, owed 0, text indent 0 (one row pad in `part-inset-rows-sm`), `--part-end` closed (open in `part-inset-document`) |
 | the app sidebar's region (`part-sidebar`, ui-kit's `app.css`, written by `app-shell`): the one owing region | out 0, owed = the sidebar's inset (`--sidebar-rail`), `--part-end: closed`, text indent 0. Its bands pay it through the `text` placement: a `SidebarMenu`, a DataView's bands and rows, an app's own strip (`SidebarStrip`, `app-shell`) |
@@ -190,7 +194,7 @@ the truth about the box's surroundings:
 | the control panel (`cp-panel`, an inline `cp-group`: the start side alone) | out-edge = its inset (`--cp-inset-start` / `-end`), each side its own, owed 0 |
 | a padding utility (`p-*`, `px-*`, `pl-*`…: a padder that is no region) | out 0 and owed 0, on each side it pads |
 | a pane root, `Part.Pane`'s box, an exhibit stage (`part-owed-floor`) | owed = `var(--pane-inset, var(--chrome-pad-x))`: the pane's inset, else the chrome pad |
-| `:root` and a theme scope root outside every surface | owed = the chrome pad. A theme scope root inside a surface (a pane root, a part, a floating panel, the control panel, a region class) inherits what that surface says |
+| nobody, outside every surface | owed is unset: a reader pays the chrome pad of the theme scope it stands in. A theme scope root declares nothing, so inside a surface it inherits what that surface says (exhibit `surface-parts/floors`) |
 
 **Who reads the protocol:**
 
@@ -479,7 +483,7 @@ Geometry assertions are mostly about x: check a screenshot too.
 
 - Proofs (`exhibits/internal/proofs.tsx`): `traps`, `wrappers`,
   `nested-scroller`, `wide-full`, `classic-scrollbar`, `sticky-text`,
-  `virtual-rows`, `virtual-rows-scrolled`, `placements-on-edge`, the four `region-*`
+  `virtual-rows`, `virtual-rows-scrolled`, `placements-on-edge`, `floors`, the four `region-*`
   exhibits (the harness's own child kit in each body), `card-head`, `bars`,
   `card-body`, `rhythm`, `page` and `page-narrow`, `state-in-fill`, `stand-in`
   and `stand-in-page`, `overlay`.
@@ -532,6 +536,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartStateProps`
   - Exports (values):
     - `Part`
+    - `PART_OWED_END`
+    - `PART_OWED_START`
     - `partOutEdgeEndVar`
     - `partOutEdgeStartVar`
     - `partOwedEndVar`
@@ -541,10 +547,10 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/surface-parts` ×51
     - `ui/tokens/density` ×10
     - `ui/tokens/color-palette` ×7
-  - Imported by: 47 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 48 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×16
     - `debug` ×11
-    - `primitives` ×5
+    - `primitives` ×6
     - `tasks` ×5
     - `conversations` ×4
     - `auth` ×2

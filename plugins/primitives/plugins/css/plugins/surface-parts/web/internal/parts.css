@@ -40,9 +40,11 @@
                                       (`--cp-inset-start` / `-end`);
                                       `cp-group`: the start side alone
      a table's grid (data-table)      what it cancelled is owed by its rows
-     a pane root, a theme-scope root  `part-owed-floor` (app.css): what is owed
-                                      where no region says so — the pane's
-                                      edge, else the chrome pad
+     a pane root                      `part-owed-floor` (app.css): owes the
+                                      pane's edge, else the chrome pad
+     nobody (outside every surface)   what is owed is UNSET, and each reader
+                                      falls back to the chrome pad of the
+                                      theme scope it stands in
 
    A box between the region and the part whose content edge is not the
    region's must reset the `out` pairs to 0 on the side it moves, or the part
@@ -55,7 +57,7 @@
    by (0 in a region that pads; the surface's text distance in a `fill` body;
    a Full adds the distance it stepped out by).
 
-   The six distances are REGISTERED with the universal syntax (`*`): "no
+   The four `out` distances are REGISTERED with the universal syntax (`*`): "no
    region" reads as 0 (their initial value) with no fallback, and a region's
    value is inherited as the EXPRESSION it wrote, never as a resolved length.
    A distance in container units (a `page` column's step-out, a `fill` pane's
@@ -67,7 +69,9 @@
    custom properties): a 40 px width change of a Sonata window cost 20-50 ms of forced layout,
    12.7 ms since (report-1796597581-e8nnxm). The cost of the trade: a reader
    under a nested size container resolves the region's container units
-   against that container instead — as `--pane-inset` always has. */
+   against that container instead — as `--pane-inset` always has.
+   What is owed is left unregistered, for the same inheritance: "nobody said"
+   must stay unset so a reader's fallback applies, and 0 means "paid". */
 @property --part-out-fill-start {
   syntax: "*";
   inherits: true;
@@ -84,16 +88,6 @@
   initial-value: 0px;
 }
 @property --part-out-edge-end {
-  syntax: "*";
-  inherits: true;
-  initial-value: 0px;
-}
-@property --part-owed-start {
-  syntax: "*";
-  inherits: true;
-  initial-value: 0px;
-}
-@property --part-owed-end {
   syntax: "*";
   inherits: true;
   initial-value: 0px;
@@ -693,9 +687,11 @@
 .part-full {
   min-width: 0;
   --part-owed-next-start: calc(
-    var(--part-out-edge-start) + var(--part-owed-start)
+    var(--part-out-edge-start) + var(--part-owed-start, var(--chrome-pad-x))
   );
-  --part-owed-next-end: calc(var(--part-out-edge-end) + var(--part-owed-end));
+  --part-owed-next-end: calc(
+    var(--part-out-edge-end) + var(--part-owed-end, var(--chrome-pad-x))
+  );
   --part-end: initial;
   /* In a menu body (ui-kit's `part-menu`) a Full's content is not the
      menu's rows: loose text in it takes no row indent. */
@@ -735,6 +731,7 @@
   /* What the surface did not pay: 0 in a body that pads, its text distance
      in a `fill` body or a Full. So an empty or failed state stands on `text`
      in every layout, and a pane need not change `layout` to show one. */
-  padding-inline: var(--part-owed-start) var(--part-owed-end);
+  padding-inline: var(--part-owed-start, var(--chrome-pad-x))
+    var(--part-owed-end, var(--chrome-pad-x));
   color: var(--muted-foreground);
 }

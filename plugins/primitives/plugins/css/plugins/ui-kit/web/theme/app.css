@@ -3219,8 +3219,10 @@
  * headers, a table's rows, a `Loading` skeleton, the sidebar's menus). In a
  * region that paid it pays nothing; in one that owes (a `fill` body, a `Full`,
  * the sidebar, a bare pane, outside every surface) it pays that region's text
- * distance. The variables are registered (initial 0px) and every region and every
- * floor publishes, so the read carries no fallback.
+ * distance. Outside every surface nobody says it: it is UNSET there, and every
+ * reader falls back to the chrome pad of the theme scope it stands in
+ * (`var(--part-owed-start, var(--chrome-pad-x))`, held by
+ * `surface-parts:padders-reset`).
  * It is a padder that is no region: it resets the step-out distances like any
  * padding utility, and it is in the `px` group (a later `px-*` replaces it
  * whole). It clears the debt for everything inside it (the child rule below
@@ -3228,10 +3230,10 @@
  * so a follower inside a follower pays nothing.
  * Private to primitives and declared local parts: feature code states a
  * surface, and hands bare content to the slots a primitive pays for. */
-@utility part-at-text { padding-inline: var(--part-owed-start) var(--part-owed-end); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-out-edge-end: 0px; } /* twmerge: extend px */
+@utility part-at-text { padding-inline: var(--part-owed-start, var(--chrome-pad-x)) var(--part-owed-end, var(--chrome-pad-x)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-out-edge-end: 0px; } /* twmerge: extend px */
 /* A follower paid: nothing inside it owes. Zero specificity and in the base
  * layer, so a box inside that says what it owes itself (a region, a `Full`'s
- * child, a pane root's or a theme scope's floor) wins. */
+ * child, a pane root's floor) wins. */
 @layer base {
   :where(.part-at-text) > * {
     --part-owed-start: 0px;
@@ -3629,7 +3631,7 @@
 @utility part-at-edge-text {
   /* twmerge: extend px */
   --part-out-fill-start: inherit; --part-out-fill-end: inherit; --part-out-edge-start: inherit; --part-out-edge-end: inherit; --part-owed-start: inherit; --part-owed-end: inherit;
-  --part-strip-start: calc(var(--part-out-edge-start) + var(--part-owed-start) + var(--part-text-indent-start, 0px)); --part-strip-end: calc(var(--part-out-edge-end) + var(--part-owed-end) + var(--part-text-indent-end, 0px));
+  --part-strip-start: calc(var(--part-out-edge-start) + var(--part-owed-start, var(--chrome-pad-x)) + var(--part-text-indent-start, 0px)); --part-strip-end: calc(var(--part-out-edge-end) + var(--part-owed-end, var(--chrome-pad-x)) + var(--part-text-indent-end, 0px));
   margin-inline: calc(-1 * var(--part-out-edge-start)) calc(-1 * var(--part-out-edge-end));
   width: calc(100% + var(--part-out-edge-start) + var(--part-out-edge-end));
   padding-inline: var(--part-strip-start) var(--part-strip-end);
@@ -3652,8 +3654,10 @@
  * an exhibit's stage. A surface's root always answers with its own inset,
  * whatever it is placed in: a pane nested in a region that paid still owes
  * its inset to its own bars and body (a region inside it then says 0 again).
- * Outside every surface the same floor is the chrome pad alone, declared at
- * `:root` and every theme-scope root (`@layer base` below). */
+ * Outside every surface nothing says what is owed: each reader falls back to
+ * the chrome pad itself. So a theme-scope root has nothing to declare: inside
+ * a surface it inherits what the surface says, outside one the fallback reads
+ * its own theme's pad. */
 @utility part-owed-floor { --part-owed-start: var(--pane-inset, var(--chrome-pad-x)); --part-owed-end: var(--pane-inset, var(--chrome-pad-x)); } /* twmerge: standalone -- two custom properties, no box property; composes with everything. */
 /* `bleed-stop` ends a bleed region (primitives/css/scroll: a markdown table
  * in a transcript may grow past the reading column, up to the pane): a box
@@ -4203,14 +4207,6 @@
        font/color bleed bug (a mismatched mask band on every DataView toolbar in
        a scoped app theme). Re-declaring here re-reads `var(--background)` inside
        each scope. Guarded by `inherited-theme-defaults-scoped`. */
-    /* What a box outside every surface still owes (the edge protocol's
-       `--part-owed-*`): the chrome pad. At every theme-scope root, like the
-       colours below: on `:root` alone an app theme's own chrome pad would be
-       ignored. A scope root INSIDE a surface does not answer: it inherits
-       what its surface says (the rule after `[data-overlay-panel]
-       [data-theme-scope]` below). */
-    --part-owed-start: var(--chrome-pad-x);
-    --part-owed-end: var(--chrome-pad-x);
     --chrome-mask: var(--background);
     /* Transient-hover fill default = the canvas hover tone (`--muted`), which is
        what every ghost control already hovered to. Surface roles + the app-shell
@@ -4325,32 +4321,6 @@
      popover, menu, select, dialog and floating surface. */
   [data-overlay-panel] [data-theme-scope] {
     @apply surface-roles-overlay;
-    }
-  /* A theme-scope root INSIDE A SURFACE is transparent to the edge protocol:
-     what is owed there is what the surface says, unchanged by a theme
-     boundary (the scope root's floor above is for a scope outside every
-     surface, and would re-arm the chrome pad in a region that paid). A
-     surface is: a pane root, `Part.Pane`'s box and an exhibit stage
-     (`part-owed-floor`), a part (`part-surface`), a floating panel, a control
-     panel, and each stylesheet part that opens a region. A new kind of
-     surface root adds itself here. */
-  .part-owed-floor [data-theme-scope],
-  .part-surface [data-theme-scope],
-  [data-overlay-panel] [data-theme-scope],
-  .cp-panel [data-theme-scope],
-  .part-column [data-theme-scope],
-  .part-inspector [data-theme-scope],
-  .part-detail-stack [data-theme-scope],
-  .part-bare [data-theme-scope],
-  .part-sidebar [data-theme-scope],
-  .part-inset-x-2xs [data-theme-scope],
-  .part-inset-x-xs [data-theme-scope],
-  .part-inset-x-sm [data-theme-scope],
-  .part-inset-md [data-theme-scope],
-  .part-inset-rows-sm [data-theme-scope],
-  .part-inset-document [data-theme-scope] {
-    --part-owed-start: inherit;
-    --part-owed-end: inherit;
     }
   body {
     @apply bg-background;
