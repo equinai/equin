@@ -22,7 +22,7 @@
  *
  * Everything is in beats, so it is tempo-invariant (a `retime` keeps it).
  */
-import type { Score, Swing, SwingOverride } from "./types";
+import type { NoteSigns, Score, Swing, SwingOverride } from "./types";
 
 /** The length in quarter-note beats of one swung pair of `unit` notes. */
 function pairBeats(unit: Swing["unit"]): number {
@@ -60,7 +60,16 @@ export function swingScore(score: Score): Score {
     ...score,
     notes: score.notes.map((n) => {
       const start = at(n.start);
-      return { ...n, start, duration: at(n.start + n.duration) - start };
+      // A slur's end inside a held note moves with the beat it is on.
+      const slurs: NoteSigns["slurs"] = n.signs?.slurs?.map((s) =>
+        s.at === undefined ? s : { ...s, at: at(n.start + s.at) - start },
+      );
+      return {
+        ...n,
+        start,
+        duration: at(n.start + n.duration) - start,
+        ...(slurs ? { signs: { ...n.signs, slurs } } : {}),
+      };
     }),
     pedalEvents: score.pedalEvents.map((p) => ({ ...p, beat: at(p.beat) })),
   };

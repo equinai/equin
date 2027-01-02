@@ -2,7 +2,7 @@
  * Pure `Score` helpers — so no plugin re-implements time math, bar derivation,
  * or merging. All functions are pure: they never mutate their inputs.
  */
-import type { Annotation, Score } from "./types";
+import type { Annotation, NoteSigns, Score } from "./types";
 
 /** The bpm assumed when a Score declares no tempo map (mirrors `beatToSeconds`). */
 const DEFAULT_BPM = 120;
@@ -364,9 +364,20 @@ export function mergedId(id: string, layer: number, count: number): string {
   return count === 1 ? id : `L${layer}:${id}`;
 }
 
+/** A note's signs with the ids that link it to other notes put through `ns`. */
+function mergedSigns(signs: NoteSigns, ns: (id: string) => string): NoteSigns {
+  return {
+    ...signs,
+    ...(signs.rolled !== undefined ? { rolled: ns(signs.rolled) } : {}),
+    ...(signs.slurs
+      ? { slurs: signs.slurs.map((s) => ({ ...s, id: ns(s.id) })) }
+      : {}),
+  };
+}
+
 /**
- * Merge several Scores into one, namespacing each layer's track and note ids by
- * its layer index so identities never collide, and unioning annotations (with
+ * Merge several Scores into one, namespacing each layer's track, note, slur and
+ * rolled-chord ids by its layer index so identities never collide, and unioning annotations (with
  * their targets remapped to the namespaced note ids). Sources stay independent
  * and pure — none knows about merging. The Score is what's mergeable, not the
  * sources.
@@ -404,7 +415,12 @@ export function mergeScores(scores: Score[]): Score {
     const ns = (id: string) => mergedId(id, layer, scores.length);
     for (const t of s.tracks) out.tracks.push({ ...t, id: ns(t.id) });
     for (const n of s.notes)
-      out.notes.push({ ...n, id: ns(n.id), track: ns(n.track) });
+      out.notes.push({
+        ...n,
+        id: ns(n.id),
+        track: ns(n.track),
+        ...(n.signs ? { signs: mergedSigns(n.signs, ns) } : {}),
+      });
     for (const p of s.pedalEvents)
       out.pedalEvents.push({ ...p, track: ns(p.track) });
     for (const a of s.annotations) {

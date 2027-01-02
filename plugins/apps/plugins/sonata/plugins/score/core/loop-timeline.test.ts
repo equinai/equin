@@ -126,6 +126,26 @@ describe("unrollLoop", () => {
     expect(a[1]).toMatchObject({ start: 20, end: 28 });
   });
 
+  it("copies what has no length when it is written in the body, A included", () => {
+    const at = (beat: number) =>
+      ({
+        type: "direction",
+        start: beat,
+        end: beat,
+        data: { text: `at ${beat}`, about: "expression" },
+        source: "authored",
+      }) as const;
+    const s: Score = { ...song, annotations: [7, 8, 12, 16].map(at) };
+    const a = unrollLoop(s, cycle).score.annotations;
+    expect(a.filter((x) => x.start < 28).map((x) => [x.start, x.end])).toEqual([
+      [7, 7],
+      [8, 8],
+      [12, 12],
+      [20, 20],
+      [24, 24],
+    ]);
+  });
+
   it("copies the body's pedal, clipped to the loop", () => {
     const s: Score = {
       ...song,

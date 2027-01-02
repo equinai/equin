@@ -8,6 +8,18 @@ transpose, the Score track of each staff, and `passes`: the played order of the
 printed bars, the only link between Score beats and the page. `songNotation`
 picks a merged song's, or `null` when no document prints every note.
 
+## Printed signs
+
+`Note.signs` is what a score writes on a note (articulations, ornament, grace
+notes, rolled chord, fermata, slur ends, second voice). What belongs to a moment
+is an annotation: `dynamic` (a level spans to the next level of its part, an
+accent such as *sf* has no length), `hairpin`, `direction` (words, no length).
+Display only.
+
+`slurSpans(axis)` pairs the slur ends. It takes an `AxisScore`, not a `Score`:
+only the axis knows where an unrolled loop cut a slur. Add it to the barrel with
+its first reader.
+
 ## The A–B loop cycle and the unrolled axis
 
 Three pure pieces every loop consumer shares, so nobody re-derives the maths:
@@ -54,6 +66,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
   - Exports (types):
     - `ActiveNoteIndex`
     - `Annotation`
+    - `Articulation`
     - `AxisBar`
     - `AxisScore`
     - `AxisTimeline`
@@ -64,6 +77,13 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `ChordBarSegment`
     - `ChordData`
     - `CompiledSource`
+    - `DirectionAnnotation`
+    - `DirectionData`
+    - `DynamicAnnotation`
+    - `DynamicData`
+    - `DynamicMark`
+    - `HairpinAnnotation`
+    - `HairpinData`
     - `HeardTimeline`
     - `KeyEntry`
     - `KeySignature`
@@ -73,6 +93,8 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `LyricChord`
     - `LyricData`
     - `Note`
+    - `NoteSigns`
+    - `Ornament`
     - `PedalEvent`
     - `PedalSpan`
     - `PitchColumn`

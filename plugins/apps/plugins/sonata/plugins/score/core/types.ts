@@ -83,6 +83,45 @@ export type TimeSigEvent = {
  */
 export type PedalEvent = { track: string; beat: number; down: boolean };
 
+/** How a note is touched. */
+export type Articulation =
+  "staccato" | "staccatissimo" | "tenuto" | "accent" | "marcato";
+
+/**
+ * An ornament, named as MusicXML names it: a `mordent` goes to the note below
+ * (the sign with a stroke through it), an `inverted-mordent` to the note above.
+ */
+export type Ornament =
+  "trill" | "mordent" | "inverted-mordent" | "turn" | "inverted-turn";
+
+/**
+ * What a printed score writes ON a note. Display only: nothing here changes what
+ * sounds (grace notes are drawn, not played). What belongs to a moment instead
+ * (a dynamic, a hairpin, a word) is an annotation.
+ */
+export interface NoteSigns {
+  articulations?: readonly Articulation[];
+  ornament?: Ornament;
+  /**
+   * The grace notes before it, in order. Each is a distance in semitones from
+   * this note, so transposing the song cannot leave a wrong one behind.
+   */
+  grace?: readonly { interval: number; slashed: boolean }[];
+  /** The rolled chord it is part of: every note of the chord holds the same id. */
+  rolled?: string;
+  fermata?: true;
+  /**
+   * The slurs that start or stop here. Read them through `slurSpans`, which
+   * pairs the two ends. `at`: how many beats into this note the end falls, when
+   * that is not its onset. A tie merges several printed notes into this one: a
+   * slur may start on a later one of them, and lasts to the end of the one it
+   * stops on.
+   */
+  slurs?: readonly { id: string; end: "start" | "stop"; at?: number }[];
+  /** In its bar it belongs to a second melody of the same hand. */
+  secondVoice?: true;
+}
+
 /** A single literal pitch event. */
 export interface Note {
   /** Stable identity — annotations target notes by id and survive re-analysis. */
@@ -107,6 +146,8 @@ export interface Note {
    * on the other one's staff. Absent when no document prints it.
    */
   staff?: number;
+  /** What the printed score writes on it, when the source is one. */
+  signs?: NoteSigns;
 }
 
 /** Discriminated `data` payloads for built-in annotation types. */
@@ -154,6 +195,49 @@ export type LyricChord = {
 // populated. Sources with no lyrics simply emit none.
 export type LyricData = { text: string; chords: LyricChord[] };
 
+/** A printed dynamic. */
+export type DynamicMark =
+  | "pppppp"
+  | "ppppp"
+  | "pppp"
+  | "ppp"
+  | "pp"
+  | "p"
+  | "mp"
+  | "mf"
+  | "f"
+  | "ff"
+  | "fff"
+  | "ffff"
+  | "fffff"
+  | "ffffff"
+  | "sf"
+  | "sfz"
+  | "sffz"
+  | "fz"
+  | "rf"
+  | "rfz"
+  | "sfp"
+  | "sfpp"
+  | "fp"
+  | "pf"
+  | "sfzp";
+
+/**
+ * A printed dynamic. A level (`p`, `mf`, `fp`, …) spans from where it is written
+ * to the next level of its part, so the level in force at a beat is the one
+ * spanning it, in a loop's copies too. An accent of one moment (`sf`, `sfz`,
+ * `sffz`, `fz`, `rf`, `rfz`) has no length and leaves the level in force.
+ */
+export type DynamicData = { mark: DynamicMark };
+/** A hairpin, over the beats it is drawn across. */
+export type HairpinData = { direction: "crescendo" | "diminuendo" };
+/**
+ * Words printed at a moment (no length). `tempo`: about the speed (Andante,
+ * rit., a tempo). `expression`: everything else, *cresc.* and *dim.* included.
+ */
+export type DirectionData = { text: string; about: "tempo" | "expression" };
+
 /**
  * Typed, time-ranged meaning layered on top of the notes.
  *
@@ -166,7 +250,7 @@ export interface Annotation<T extends string = string, D = unknown> {
   type: T;
   /** Start in beats. */
   start: number;
-  /** End in beats. */
+  /** End in beats; equal to `start` for what belongs to a single moment. */
   end: number;
   /** Optional anchor onto specific notes / track / voice. */
   target?: { noteIds?: string[]; track?: string; voice?: number };
@@ -182,6 +266,9 @@ export type ChordAnnotation = Annotation<"chord", ChordData>;
 export type VoicingAnnotation = Annotation<"voicing", VoicingData>;
 export type SectionAnnotation = Annotation<"section", SectionData>;
 export type LyricAnnotation = Annotation<"lyric", LyricData>;
+export type DynamicAnnotation = Annotation<"dynamic", DynamicData>;
+export type HairpinAnnotation = Annotation<"hairpin", HairpinData>;
+export type DirectionAnnotation = Annotation<"direction", DirectionData>;
 
 /**
  * The recording a Score's timeline is measured on: at tempo scale 1, score

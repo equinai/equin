@@ -644,6 +644,7 @@ describe("deriveMusicXmlSongMeta", () => {
       composer: "Anon",
       durationSec: 4,
       endBeat: 4,
+      skipped: [],
     });
     expect(parseMusicXmlDocument(xml).composer).toBe("Anon");
   });

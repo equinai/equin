@@ -137,7 +137,7 @@ function meterAt(
 }
 
 /** A copy's id for an item of the loop body (stable per copy). */
-function copyId(id: string, k: number): string {
+export function copyId(id: string, k: number): string {
   return `${id}~loop${k + 1}`;
 }
 
@@ -172,8 +172,9 @@ export function unrollLoop(score: Score, cycle: LoopCycle): AxisScore {
   for (const an of score.annotations) {
     if (an.start < b) annotations.push({ ...an, end: Math.min(an.end, b) });
   }
+  // One written inside the body counts even with no length (a word, an accent).
   const bodyAnnotations = score.annotations.filter(
-    (an) => an.start < b && an.end > a,
+    (an) => an.start < b && (an.end > a || an.start >= a),
   );
   shifts.forEach((shift, k) => {
     for (const an of bodyAnnotations) {

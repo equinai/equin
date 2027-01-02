@@ -173,3 +173,21 @@ describe("transposeScore", () => {
     expect(data.chords.map((c) => c.symbol)).toEqual(["D", "A/C♯", "N.C."]);
   });
 });
+
+describe("transposeScore: printed signs", () => {
+  it("keeps every sign on its note, slur ends and grace distances included", () => {
+    const signs = {
+      grace: [{ interval: -1, slashed: true }],
+      slurs: [{ id: "a", end: "start" }],
+    } satisfies Note["signs"];
+    const score: Score = {
+      ...emptyScore(),
+      notes: [{ ...note(60), signs }, note(64)],
+    };
+    const out = transposeScore(score, 5).notes;
+    expect(out.map((n) => [n.pitch, n.start, n.signs])).toEqual([
+      [65, 0, signs],
+      [69, 0, undefined],
+    ]);
+  });
+});

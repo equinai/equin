@@ -44,6 +44,14 @@ async function writeMusicXmlSong(
   contentHash: string,
   meta: MusicXmlSongMeta,
 ): Promise<void> {
+  if (meta.skipped.length > 0) {
+    const signs = meta.skipped.map(
+      (s) => `<${s.element}> in measure ${s.measure} of part ${s.part}`,
+    );
+    console.warn(
+      `[musicxml] song ${id}: ${signs.length} signs left out, their other half is missing: ${signs.join("; ")}`,
+    );
+  }
   await songMusicXml.upsert(id, { attachmentId, contentHash });
   await songAttachments.set(id, [attachmentId]);
   await updateSongMeta({

@@ -23,9 +23,15 @@
  *    "Swing" / "Swung 16ths" direction) → `meta.swing`.
  *  - Velocity follows the last dynamic mark (`<dynamics>`, `<sound dynamics>`)
  *    or a note's own `dynamics` attribute; 80 (mf) before any.
+ *  - `<pedal>` → `pedalEvents`, on every staff of the part.
+ *  - The printed signs, for display only (see `marks.ts`): slurs, articulations,
+ *    ornaments, grace notes, rolled chords, fermatas and the second voice →
+ *    `Note.signs`; dynamics, hairpins and words → `dynamic`, `hairpin` and
+ *    `direction` annotations. A slur, hairpin or grace note that is missing its
+ *    other half is skipped and listed in `skipped`, never guessed.
  *
- * Ignored (they do not change what sounds or when): grace and cue notes,
- * clefs, beams, stems, slurs, articulations, lyrics, layout. Anything that would
+ * Ignored (they do not change what sounds or when): cue notes, clefs, beams,
+ * stems, fingerings, lyrics, layout. Grace notes are drawn, not played. Anything that would
  * change the timing and that this reader cannot represent throws a
  * {@link MusicXmlParseError} naming the element and the measure.
  */
@@ -34,10 +40,19 @@ import {
   beatToSeconds,
   scoreEndBeat,
   type Annotation,
+  type Articulation,
   type ChordAnnotation,
   type ChordData,
+  type DirectionAnnotation,
+  type DirectionData,
+  type DynamicAnnotation,
+  type DynamicMark,
+  type HairpinAnnotation,
+  type HairpinData,
   type KeySignature,
   type Note,
+  type NoteSigns,
+  type PedalEvent,
   type PitchSpelling,
   type CompiledSource,
   type Score,
@@ -48,6 +63,18 @@ import {
   type TrackMeta,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { parseChordSymbol } from "@plugins/apps/plugins/sonata/plugins/theory/core";
+import {
+  pairEnds,
+  pedalMarkType,
+  playPedal,
+  readNotations,
+  readWords,
+  setsLevel,
+  statesTempo,
+  type Notations,
+  type PedalMark,
+  type SlurEnd,
+} from "./marks";
 import {
   child,
   childText,
@@ -113,7 +140,7 @@ const STEP_PC: Record<PitchSpelling["step"], number> = {
 };
 
 /** Velocity of each dynamic mark (`<dynamics>` child element names). */
-const DYNAMIC_VELOCITY: Record<string, number> = {
+const DYNAMIC_VELOCITY: Record<DynamicMark, number> = {
   pppppp: 8,
   ppppp: 12,
   pppp: 16,
@@ -140,6 +167,10 @@ const DYNAMIC_VELOCITY: Record<string, number> = {
   pf: 64,
   sfzp: 112,
 };
+
+function isDynamicMark(name: string): name is DynamicMark {
+  return Object.hasOwn(DYNAMIC_VELOCITY, name);
+}
 
 /**
  * The chord-symbol suffix (as the theory parser reads it) for each MusicXML
@@ -190,6 +221,45 @@ interface RawNote {
   tieStop: boolean;
   /** The note's own `dynamics` velocity, overriding the running dynamic. */
   velocity: number | null;
+  /** The signs written on it; its chord's, once the chord is read. */
+  notations: Notations;
+  grace: { interval: number; slashed: boolean }[];
+  /** Its voice is not the first of its hand in its bar ({@link markSecondVoices}). */
+  secondVoice: boolean;
+  /** Its chord, as written: counted over the part, one for a note alone. */
+  chord: number;
+}
+
+/** A grace note waiting for the main note of its voice. */
+interface RawGrace {
+  pitch: number;
+  slashed: boolean;
+  slurs: SlurEnd[];
+  measure: string;
+  /** Where it is written: its bar's index, and its beat there. */
+  bar: number;
+  pos: number;
+}
+
+/** A slur's end and the note it is on. */
+type RawSlurEnd = SlurEnd & { note: RawNote; measure: string };
+
+/** A hairpin's end. */
+interface RawWedgeEnd {
+  type: "start" | "stop";
+  number: string;
+  pos: number;
+  staff: number;
+  /** A start's direction; a stop states none. */
+  direction: HairpinData["direction"] | null;
+  measure: string;
+}
+
+/** A sign the reader left out because its other half is missing. */
+export interface SkippedSign {
+  element: "slur" | "wedge" | "grace";
+  measure: string;
+  part: string;
 }
 
 /** A chord symbol at a position; `null` data = N.C. (ends the previous chord). */
@@ -209,6 +279,13 @@ interface MeasureContent {
   harmonies: RawHarmony[];
   tempos: { pos: number; bpm: number }[];
   dynamics: { pos: number; velocity: number }[];
+  /** The printed dynamics (`dynamics` above is what they sound like). */
+  marks: { pos: number; staff: number; mark: DynamicMark }[];
+  words: { pos: number; staff: number; data: DirectionData }[];
+  /** In document order, which is what their `number` is unique in. */
+  slurs: RawSlurEnd[];
+  wedges: RawWedgeEnd[];
+  pedal: PedalMark[];
   time: { numerator: number; denominator: number } | null;
   key: KeySignature | null;
   swings: { pos: number; swing: Swing | "straight" }[];
@@ -226,6 +303,8 @@ interface PartContent {
   gmProgram: number | undefined;
   staves: number;
   measures: MeasureContent[];
+  /** Grace notes with no main note to sit on. */
+  skipped: SkippedSign[];
 }
 
 interface PartInfo {
@@ -506,6 +585,118 @@ function writtenBeats(note: XmlElement, where: Where): number | null {
   return (type * (2 - 1 / 2 ** dots) * normal) / actual;
 }
 
+/** A grace note's sounding pitch, or null when it has none to show. */
+function gracePitch(note: XmlElement, transposeSemis: number): number | null {
+  const el = child(note, "pitch");
+  if (!el || child(note, "cue")) return null;
+  const step = childText(el, "step") ?? "";
+  const alter = Number(childText(el, "alter") ?? "0");
+  const octave = Number(childText(el, "octave"));
+  if (!isStep(step) || !Number.isInteger(alter) || !Number.isInteger(octave))
+    return null;
+  return (octave + 1) * 12 + STEP_PC[step] + alter + transposeSemis;
+}
+
+/**
+ * Share a chord's signs among its notes. Exporters write them once, on the
+ * chord's first note (its lowest): an articulation is how the whole chord is
+ * struck, an ornament or a fermata belongs to the note it is printed against.
+ */
+function shareChordSigns(chord: readonly RawNote[]): void {
+  const lead = chord[0];
+  if (lead === undefined || chord.length === 1) return;
+  const articulations: Articulation[] = [
+    ...new Set(chord.flatMap((n) => n.notations.articulations)),
+  ];
+  for (const n of chord) n.notations.articulations = articulations;
+  const { ornament, fermata, below } = lead.notations;
+  if (ornament === null && !fermata) return;
+  lead.notations.ornament = null;
+  lead.notations.fermata = false;
+  const printedAt = chord.reduce((a, b) =>
+    b.pitch > a.pitch !== below ? b : a,
+  );
+  printedAt.notations.ornament = ornament ?? printedAt.notations.ornament;
+  printedAt.notations.fermata = fermata || printedAt.notations.fermata;
+}
+
+/** Two notes sound together when they share more than this, past any rounding. */
+const TOGETHER = 1 / 16;
+
+/**
+ * Whether one voice number sounds in two hands at once, outside a chord. A voice
+ * is one line, so the document numbers the voices of each staff anew.
+ */
+function numbersEachStaff(
+  measures: readonly MeasureContent[],
+  handOf: (note: RawNote) => number,
+): boolean {
+  return measures.some((m) => {
+    const heard: { voice: number; chord: number; hand: number; end: number }[] =
+      [];
+    return [...m.notes]
+      .sort((a, b) => a.pos - b.pos)
+      .some((n) => {
+        const voice = n.voice ?? 1;
+        const hand = handOf(n);
+        const clash = heard.some(
+          (h) =>
+            h.voice === voice &&
+            h.chord !== n.chord &&
+            h.hand !== hand &&
+            h.end - n.pos > TOGETHER,
+        );
+        heard.push({ voice, chord: n.chord, hand, end: n.pos + n.duration });
+        return clash;
+      });
+  });
+}
+
+/**
+ * Mark the second melodies: in each bar, the notes of every voice but the
+ * lowest-numbered one of its hand.
+ *
+ * A voice stays in the hand that has most of its notes (`handOf`,
+ * {@link voiceStaff}), so one reaching onto the other staff is not a second
+ * melody there. Only where each staff's voices are numbered anew
+ * ({@link numbersEachStaff}) is a number a voice of each.
+ *
+ * Known limit: in a document that numbers the voices anew in each bar, over both
+ * staves, a number changes hands between bars. That reads as a hand crossing
+ * over for the bar, so the marks there can be wrong.
+ */
+function markSecondVoices(
+  measures: readonly MeasureContent[],
+  handOf: (note: RawNote) => number,
+): void {
+  const voiceOf = (n: RawNote): number => n.voice ?? 1;
+  const counts = new Map<number, Map<number, number>>();
+  for (const n of measures.flatMap((m) => m.notes)) {
+    const hands = counts.get(voiceOf(n)) ?? new Map<number, number>();
+    hands.set(handOf(n), (hands.get(handOf(n)) ?? 0) + 1);
+    counts.set(voiceOf(n), hands);
+  }
+  const mainHand = new Map(
+    [...counts].map(([voice, hands]) => [
+      voice,
+      [...hands].reduce((a, b) => (b[1] > a[1] ? b : a))[0],
+    ]),
+  );
+  const anew = numbersEachStaff(measures, handOf);
+  const melodyHand = (n: RawNote): number =>
+    anew ? handOf(n) : mainHand.get(voiceOf(n))!;
+  for (const m of measures) {
+    const first = new Map<number, number>();
+    for (const n of m.notes)
+      first.set(
+        melodyHand(n),
+        Math.min(first.get(melodyHand(n)) ?? Infinity, voiceOf(n)),
+      );
+    for (const n of m.notes)
+      n.secondVoice = voiceOf(n) > first.get(melodyHand(n))!;
+  }
+}
+
 function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
   const partId = partEl.attrs.id ?? "";
   if (!partId) throw new MusicXmlParseError("part", "missing id");
@@ -516,6 +707,15 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
   let staves = 1;
   let transposeSemis = 0;
   const measures: MeasureContent[] = [];
+  const skipped: SkippedSign[] = [];
+  // Grace notes by voice, waiting for that voice's next note.
+  const graces = new Map<string, RawGrace[]>();
+  let chordCount = 0;
+  const dropGraces = (voice: string): void => {
+    for (const g of graces.get(voice) ?? [])
+      skipped.push({ element: "grace", measure: g.measure, part: partId });
+    graces.delete(voice);
+  };
 
   for (const m of childrenNamed(partEl, "measure")) {
     const where: Where = {
@@ -531,6 +731,11 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
       harmonies: [],
       tempos: [],
       dynamics: [],
+      marks: [],
+      words: [],
+      slurs: [],
+      wedges: [],
+      pedal: [],
       time: null,
       key: null,
       swings: [],
@@ -544,6 +749,7 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
     let cursor = 0;
     let extent = 0;
     let lastStart = 0;
+    let chord: RawNote[] = [];
     // How far this bar's tuplet notes are, in all, from the whole divisions
     // the file gives them: what a `<backup>` or `<forward>` written against
     // those rounded lengths may be off by. Zero in a bar with none rounded.
@@ -680,8 +886,31 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
           break;
         }
         case "note": {
-          if (child(el, "grace")) break; // ornament: no time, not played here
+          const voiceText = childText(el, "voice");
+          const voiceKey = voiceText ?? "1";
+          const graceEl = child(el, "grace");
+          if (graceEl) {
+            // No time and not played: a sign on the main note it leads to.
+            const pitch = gracePitch(el, transposeSemis);
+            if (pitch === null) break;
+            const waiting = graces.get(voiceKey) ?? [];
+            waiting.push({
+              pitch,
+              slashed: graceEl.attrs.slash === "yes",
+              slurs: readNotations(el).slurs,
+              measure: content.number,
+              bar: measures.length,
+              pos: cursor,
+            });
+            graces.set(voiceKey, waiting);
+            break;
+          }
           const isChord = child(el, "chord") !== undefined;
+          if (!isChord) {
+            shareChordSigns(chord);
+            chord = [];
+            chordCount++;
+          }
           const given = beats(el, "duration");
           const written = writtenBeats(el, where);
           const rounded =
@@ -702,7 +931,10 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
             cursor = onGrid(cursor + duration);
           }
           extent = Math.max(extent, onGrid(start + duration));
-          if (child(el, "rest") || child(el, "cue")) break;
+          if (child(el, "rest") || child(el, "cue")) {
+            dropGraces(voiceKey);
+            break;
+          }
           if (child(el, "unpitched")) {
             throw new MusicXmlParseError(
               "note",
@@ -757,7 +989,6 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
               where,
             );
           staves = Math.max(staves, staff);
-          const voiceText = childText(el, "voice");
           const ties = [
             ...childrenNamed(el, "tie"),
             ...childrenNamed(el, "notations").flatMap((n) =>
@@ -765,7 +996,24 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
             ),
           ].map((t) => t.attrs.type);
           const dyn = el.attrs.dynamics;
-          content.notes.push({
+          // Only what is written right before this note leads to it.
+          const before = measures.at(-1);
+          const leads = (g: RawGrace): boolean =>
+            g.bar === measures.length
+              ? Math.abs(g.pos - start) < EPS
+              : g.bar === measures.length - 1 &&
+                start < EPS &&
+                before !== undefined &&
+                g.pos > before.length - EPS &&
+                before.backwardRepeat === null &&
+                !before.endingStop;
+          const leading = (graces.get(voiceKey) ?? []).filter(leads);
+          graces.set(
+            voiceKey,
+            (graces.get(voiceKey) ?? []).filter((g) => !leads(g)),
+          );
+          dropGraces(voiceKey);
+          const raw: RawNote = {
             pos: start,
             duration,
             pitch,
@@ -783,7 +1031,24 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
               dyn === undefined
                 ? null
                 : velocityFromPercent(num(dyn, "note", where)),
-          });
+            notations: readNotations(el),
+            grace: leading.map((g) => ({
+              interval: g.pitch - pitch,
+              slashed: g.slashed,
+            })),
+            secondVoice: false,
+            chord: chordCount,
+          };
+          content.notes.push(raw);
+          chord.push(raw);
+          // A slur on a grace note is a slur on the note it leads to.
+          for (const from of [...leading, raw.notations])
+            for (const end of from.slurs)
+              content.slurs.push({
+                ...end,
+                note: raw,
+                measure: content.number,
+              });
           break;
         }
         case "backup": {
@@ -806,14 +1071,35 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
           const pos = cursor + offsetOf(el);
           const sound = child(el, "sound");
           const hasSoundTempo = sound ? readSound(sound, pos) : false;
+          const staff = Number(childText(el, "staff") ?? "1");
+          const said = readWords(el, statesTempo(el));
+          if (said) content.words.push({ pos, staff, data: said });
           for (const dt of childrenNamed(el, "direction-type")) {
             for (const d of dt.children) {
               if (d.name === "dynamics") {
                 const mark = d.children[0]?.name;
-                const velocity =
-                  mark === undefined ? undefined : DYNAMIC_VELOCITY[mark];
-                if (velocity !== undefined)
-                  content.dynamics.push({ pos, velocity });
+                if (mark !== undefined && isDynamicMark(mark)) {
+                  content.dynamics.push({
+                    pos,
+                    velocity: DYNAMIC_VELOCITY[mark],
+                  });
+                  content.marks.push({ pos, staff, mark });
+                }
+              } else if (d.name === "wedge") {
+                const type = d.attrs.type;
+                const opens = type === "crescendo" || type === "diminuendo";
+                if (opens || type === "stop")
+                  content.wedges.push({
+                    type: opens ? "start" : "stop",
+                    number: d.attrs.number ?? "1",
+                    pos,
+                    staff,
+                    direction: opens ? type : null,
+                    measure: content.number,
+                  });
+              } else if (d.name === "pedal") {
+                const type = pedalMarkType(d);
+                if (type !== null) content.pedal.push({ pos, type });
               } else if (d.name === "metronome" && !hasSoundTempo) {
                 const bpm = metronomeBpm(d, where);
                 if (bpm !== null) content.tempos.push({ pos, bpm });
@@ -876,10 +1162,12 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
       }
     }
 
+    shareChordSigns(chord);
     content.length =
       implicit || barLength === null ? extent : Math.max(extent, barLength);
     measures.push(content);
   }
+  for (const voice of [...graces.keys()]) dropGraces(voice);
 
   return {
     id: partId,
@@ -887,6 +1175,7 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
     gmProgram: info?.gmProgram,
     staves,
     measures,
+    skipped,
   };
 }
 
@@ -1031,6 +1320,48 @@ function playOrder(
 }
 
 // ---------------------------------------------------------------------------
+// Signs on a placed note
+// ---------------------------------------------------------------------------
+
+/** What is written on one printed note; `rolled` is its rolled chord's id. */
+function signsOf(n: RawNote, rolledPrefix: string): NoteSigns {
+  const { articulations, ornament, fermata, rolled } = n.notations;
+  // A roll is its chord's; chords at one moment share one when numbered alike.
+  const group =
+    rolled === null
+      ? null
+      : rolled.number !== null
+        ? `${n.pos}:n${rolled.number}`
+        : `${n.chord}`;
+  return {
+    ...(articulations.length > 0 ? { articulations } : {}),
+    ...(ornament !== null ? { ornament } : {}),
+    ...(n.grace.length > 0 ? { grace: n.grace } : {}),
+    ...(group !== null ? { rolled: `${rolledPrefix}:${group}` } : {}),
+    ...(fermata ? { fermata } : {}),
+    ...(n.secondVoice ? { secondVoice: true } : {}),
+  };
+}
+
+/**
+ * A note's signs with those of a note tied to it: the signs of both, except the
+ * voice, which is the one it was struck in.
+ */
+function tiedSigns(held: NoteSigns, next: NoteSigns): NoteSigns {
+  const articulations = [
+    ...new Set([...(held.articulations ?? []), ...(next.articulations ?? [])]),
+  ];
+  const grace = [...(held.grace ?? []), ...(next.grace ?? [])];
+  const { secondVoice: _struckIn, ...rest } = next;
+  return {
+    ...rest,
+    ...held,
+    ...(articulations.length > 0 ? { articulations } : {}),
+    ...(grace.length > 0 ? { grace } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Document
 // ---------------------------------------------------------------------------
 
@@ -1077,6 +1408,8 @@ export interface ParsedMusicXml {
   composer: string | null;
   /** The document as printed, and the order its bars are played in. */
   notation: SourceNotation;
+  /** The signs left out because their other half is missing. */
+  skipped: SkippedSign[];
 }
 
 /** Parse a MusicXML document; throws {@link MusicXmlParseError}. */
@@ -1260,8 +1593,12 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     stavesAbove.set(p, above);
     return above + p.staves;
   }, 0);
+  const pedalEvents: PedalEvent[] = [];
+  const signAnnotations: Annotation[] = [];
+  const skipped: SkippedSign[] = parts.flatMap((p) => p.skipped);
   for (const p of parts) {
     const handOf = voiceStaff(p);
+    markSecondVoices(p.measures, handOf);
     const above = stavesAbove.get(p);
     const trackId = (staff: number): string => trackIdOf(p, staff);
     const trackName = (staff: number): string | undefined => {
@@ -1274,7 +1611,12 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     // Lay the part's notes out on the unrolled timeline, velocity from the
     // running dynamic in played order.
     let velocity = DEFAULT_VELOCITY;
-    const placed: (RawNote & { start: number; vel: number })[] = [];
+    const placed: {
+      raw: RawNote;
+      pass: number;
+      start: number;
+      vel: number;
+    }[] = [];
     order.forEach((idx, k) => {
       const at = instanceStart[k]!;
       const m = p.measures[idx]!;
@@ -1283,7 +1625,12 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
       for (const n of [...m.notes].sort((a, b) => a.pos - b.pos)) {
         while (di < dyn.length && dyn[di]!.pos <= n.pos + EPS)
           velocity = dyn[di++]!.velocity;
-        placed.push({ ...n, start: at + n.pos, vel: n.velocity ?? velocity });
+        placed.push({
+          raw: n,
+          pass: k,
+          start: at + n.pos,
+          vel: n.velocity ?? velocity,
+        });
       }
       while (di < dyn.length) velocity = dyn[di++]!.velocity;
     });
@@ -1292,30 +1639,69 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     // same staff that ends where it starts.
     const open = new Map<string, Note>();
     const partNotes: Note[] = [];
-    for (const n of placed) {
+    // The Score note each printed note of each played bar became part of.
+    const became = order.map(() => new Map<RawNote, Note>());
+    for (const { raw: n, pass, start, vel } of placed) {
       const key = `${n.staff}:${n.pitch}`;
       const prev = n.tieStop ? open.get(key) : undefined;
+      const signs = signsOf(n, `${p.id}:${pass}`);
       let note: Note;
-      if (prev && Math.abs(prev.start + prev.duration - n.start) < EPS) {
+      if (prev && Math.abs(prev.start + prev.duration - start) < EPS) {
         prev.duration += n.duration;
+        prev.signs = tiedSigns(prev.signs ?? {}, signs);
         note = prev;
       } else {
         note = {
           id: "",
           pitch: n.pitch,
           ...(n.spelling ? { spelling: n.spelling } : {}),
-          start: n.start,
+          start,
           duration: n.duration,
-          velocity: n.vel,
+          velocity: vel,
           track: trackId(handOf(n)),
           ...(n.voice !== undefined ? { voice: n.voice } : {}),
           ...(above !== undefined ? { staff: above + n.staff } : {}),
+          signs,
         };
         partNotes.push(note);
       }
+      became[pass]!.set(n, note);
       if (n.tieStart) open.set(key, note);
       else open.delete(key);
     }
+
+    const beatOf = (pass: number, pos: number): number =>
+      Math.max(0, instanceStart[pass]! + pos);
+
+    const slurs = pairEnds(
+      p.measures.map((m) => m.slurs),
+      order,
+      (e) => e.note.pos,
+    );
+    slurs.pairs.forEach(({ start, stop }, i) => {
+      const from = beatOf(start.pass, start.end.note.pos);
+      const to = beatOf(stop.pass, stop.end.note.pos);
+      // Nothing to join on one beat: a grace note's slur to its own main note.
+      if (to - from < EPS) return;
+      const id = `${p.id}:${i}`;
+      const add = (note: Note, end: "start" | "stop", beat: number): void => {
+        const at = beat - note.start;
+        note.signs = {
+          ...note.signs,
+          slurs: [
+            ...(note.signs?.slurs ?? []),
+            { id, end, ...(at > EPS ? { at } : {}) },
+          ],
+        };
+      };
+      add(became[start.pass]!.get(start.end.note)!, "start", from);
+      // Onto a note held by a tie, it lasts as long as that piece of it.
+      const last = became[stop.pass]!.get(stop.end.note)!;
+      const held = to - last.start > EPS;
+      add(last, "stop", held ? to + stop.end.note.duration : to);
+    });
+    for (const n of partNotes)
+      if (Object.keys(n.signs ?? {}).length === 0) delete n.signs;
 
     const used = new Set(partNotes.map((n) => n.track));
     for (let staff = 1; staff <= p.staves; staff++) {
@@ -1329,7 +1715,101 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
       });
     }
     notes.push(...partNotes);
+
+    const partTracks = tracks.filter((t) => used.has(t.id)).map((t) => t.id);
+    // A part's pedal is one pedal, whichever staff it is printed under.
+    const pedal = playPedal(
+      order.map((idx, k) => ({
+        marks: p.measures[idx]!.pedal,
+        start: instanceStart[k]!,
+        end: instanceStart[k]! + lengths[idx]!,
+        jumps: k + 1 < order.length && order[k + 1] !== idx + 1,
+      })),
+    );
+    for (const e of pedal)
+      for (const track of partTracks)
+        pedalEvents.push({ track, beat: Math.max(0, e.beat), down: e.down });
+
+    // What belongs to a moment: on the staff it is printed by, when that one has
+    // notes.
+    const target = (staff: number): { track: string } | undefined => {
+      const track = used.has(trackId(staff)) ? trackId(staff) : partTracks[0];
+      return track === undefined ? undefined : { track };
+    };
+    const at = (k: number, pos: number): number =>
+      Math.min(total, Math.max(0, instanceStart[k]! + pos));
+    const marks = order
+      .flatMap((idx, k) =>
+        p.measures[idx]!.marks.map((m) => ({ ...m, beat: at(k, m.pos) })),
+      )
+      .sort((a, b) => a.beat - b.beat);
+    const levels = marks.filter((m) => setsLevel(m.mark));
+    for (const m of marks) {
+      const until = setsLevel(m.mark)
+        ? (levels.find((l) => l.beat > m.beat + EPS)?.beat ?? total)
+        : m.beat;
+      signAnnotations.push({
+        type: "dynamic",
+        start: m.beat,
+        end: until,
+        target: target(m.staff),
+        data: { mark: m.mark },
+        source: "authored",
+      } satisfies DynamicAnnotation);
+    }
+
+    const wedges = pairEnds(
+      p.measures.map((m) => m.wedges),
+      order,
+      (e) => e.pos,
+    );
+    for (const { start, stop } of wedges.pairs) {
+      const from = at(start.pass, start.end.pos);
+      const to = at(stop.pass, stop.end.pos);
+      if (to - from < EPS) continue;
+      signAnnotations.push({
+        type: "hairpin",
+        start: from,
+        end: to,
+        target: target(start.end.staff),
+        data: { direction: start.end.direction! },
+        source: "authored",
+      } satisfies HairpinAnnotation);
+    }
+
+    order.forEach((idx, k) => {
+      for (const w of p.measures[idx]!.words) {
+        const beat = at(k, w.pos);
+        // The tempo is the whole score's: said by two parts, it is said once.
+        const whole = w.data.about === "tempo";
+        if (
+          whole &&
+          signAnnotations.some(
+            (a) =>
+              a.type === "direction" &&
+              Math.abs(a.start - beat) < EPS &&
+              (a.data as DirectionData).text === w.data.text,
+          )
+        )
+          continue;
+        signAnnotations.push({
+          type: "direction",
+          start: beat,
+          end: beat,
+          ...(whole ? {} : { target: target(w.staff) }),
+          data: w.data,
+          source: "authored",
+        } satisfies DirectionAnnotation);
+      }
+    });
+
+    for (const e of slurs.unpaired)
+      skipped.push({ element: "slur", measure: e.measure, part: p.id });
+    for (const e of wedges.unpaired)
+      skipped.push({ element: "wedge", measure: e.measure, part: p.id });
   }
+  pedalEvents.sort((a, b) => a.beat - b.beat);
+  signAnnotations.sort((a, b) => a.start - b.start);
 
   const counters = new Map<string, number>();
   notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
@@ -1364,6 +1844,16 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     source: "authored",
   }));
 
+  // A sign does not make the song longer than its notes, keys and chords do.
+  const contentEnd =
+    keyAnnotations.length + chordAnnotations.length > 0
+      ? end
+      : Math.max(0, ...notes.map((n) => n.start + n.duration));
+  for (const a of signAnnotations) {
+    a.start = Math.min(a.start, contentEnd);
+    a.end = Math.min(a.end, contentEnd);
+  }
+
   const score: Score = {
     meta: {
       ...(title ? { title } : {}),
@@ -1375,12 +1865,13 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     tempoMap,
     timeSigMap,
     notes,
-    annotations: [...keyAnnotations, ...chordAnnotations],
-    pedalEvents: [],
+    annotations: [...keyAnnotations, ...chordAnnotations, ...signAnnotations],
+    pedalEvents,
   };
   return {
     score,
     composer,
+    skipped,
     notation: {
       xml,
       title: title || null,
@@ -1423,17 +1914,20 @@ export interface MusicXmlSongMeta {
   composer: string | null;
   durationSec: number;
   endBeat: number;
+  /** The signs the reader left out, for the import to log. */
+  skipped: SkippedSign[];
 }
 
 /** Parse a MusicXML document for the metadata the library row stores. */
 export function deriveMusicXmlSongMeta(xml: string): MusicXmlSongMeta {
-  const { score, composer } = parseMusicXmlDocument(xml);
+  const { score, composer, skipped } = parseMusicXmlDocument(xml);
   const endBeat = scoreEndBeat(score);
   return {
     title: score.meta.title ?? null,
     composer,
     durationSec: beatToSeconds(score, endBeat),
     endBeat,
+    skipped,
   };
 }
 

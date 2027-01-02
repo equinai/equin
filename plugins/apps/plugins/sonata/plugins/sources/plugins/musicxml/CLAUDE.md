@@ -39,6 +39,29 @@ within a division, and lets a `<backup>` / `<forward>` land on the bar's start o
 within what that bar's tuplets were rounded by. A bar with no rounded tuplet gets
 no such allowance: a `<backup>` past its start is a broken file.
 
+The printed signs are read by `shared/marks.ts` and change nothing that sounds.
+What is on a note goes to `Note.signs`, what belongs to a moment to `dynamic`,
+`hairpin` and `direction` annotations.
+
+- **Slurs and hairpins** are paired over the played bars, by their `number` in
+  document order; a stop written before its start (a slur into an earlier voice)
+  waits for it within its bar. No start lasts more bars than it does as written, so
+  one a repeat cuts off takes no later stop. Each played pair has its own id.
+- **A missing half** (also a slur to a cue note, a grace note before a rest) is
+  skipped, listed in `skipped` and logged by the import.
+- **A chord's signs** are written once, on its lowest note. Articulations are
+  shared by all its notes; an ornament or fermata goes to the note it is printed
+  against (the highest, or the lowest when under the chord). Slur ends stay on
+  the note that holds them.
+- **The second voice** is told per bar among the voices of one hand; a hand
+  reaching onto the other's staff is not a voice of it. A voice number sounding on
+  both staves at once means each staff numbers its own.
+- **A tied note** keeps the signs of all its pieces, but the voice of the first.
+
+`<pedal>` does sound: it fills `pedalEvents` for every staff of the part. A press
+takes hold just after its written beat (`PRESS_DELAY`), as a pianist's does, so a
+harmony ending where the pedal changes is not held into the next one.
+
 Swing (`meta.swing`) is read here but applied at playback only — see
 `score/core/swing.ts`.
 

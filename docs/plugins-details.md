@@ -17825,6 +17825,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `ActiveNoteIndex`
               - `Annotation`
+              - `Articulation`
               - `AxisBar`
               - `AxisScore`
               - `AxisTimeline`
@@ -17835,6 +17836,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ChordBarSegment`
               - `ChordData`
               - `CompiledSource`
+              - `DirectionAnnotation`
+              - `DirectionData`
+              - `DynamicAnnotation`
+              - `DynamicData`
+              - `DynamicMark`
+              - `HairpinAnnotation`
+              - `HairpinData`
               - `HeardTimeline`
               - `KeyEntry`
               - `KeySignature`
@@ -17844,6 +17852,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LyricChord`
               - `LyricData`
               - `Note`
+              - `NoteSigns`
+              - `Ornament`
               - `PedalEvent`
               - `PedalSpan`
               - `PitchColumn`
