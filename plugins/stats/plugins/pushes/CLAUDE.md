@@ -62,18 +62,13 @@ These are interim values: metrics P2/P3 replace them.
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.SegmentedControl`
+    - `primitives/metrics/chart-kit.TimeChart`
     - `stats.Stats`
     - `stats.useShowEmptyDays`
-    - `stats/commits.axisProps`
-    - `stats/commits.barCursor`
+    - `stats/commits.CHART_HEIGHT`
+    - `stats/commits.chartBuckets`
     - `stats/commits.fillGaps`
-    - `stats/commits.gridProps`
     - `stats/commits.LiveChart`
-    - `stats/commits.numericTooltip`
-    - `stats/commits.tooltipContentStyle`
-    - `stats/commits.tooltipLabelStyle`
-    - `stats/commits.tooltipNumberFormatter`
-    - `stats/commits.yAxisFormatter`
 - Server:
   - Contributes:
     - `resource.declare` "stats.pushes.step-breakdown"

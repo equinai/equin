@@ -6,7 +6,10 @@ import { LinesChartsSection } from "./components/lines-charts";
 import { commitsConfig } from "../shared/config";
 
 export {
+  CHART_HEIGHT,
   ChartState,
+  chartBuckets,
+  TOTAL_STROKE,
   axisProps,
   yAxisFormatter,
   tooltipNumberFormatter,

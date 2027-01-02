@@ -1,3 +1,5 @@
+import { TONE_COLOR } from "../../core";
+
 /**
  * The theme tokens chart chrome is drawn in. Marks take the series' own colour
  * (categorical slots, or the one-series chart colour); everything here is neutral or status, and no text ever
@@ -15,9 +17,9 @@ export const CHART = {
   /** The 2px ring around markers — the surface a chart sits on (a card). */
   surface: "var(--card)",
   /** `net` bars above zero. */
-  positive: "var(--success)",
+  positive: TONE_COLOR.positive,
   /** `net` bars below zero. */
-  negative: "var(--destructive)",
+  negative: TONE_COLOR.negative,
   /** The sparkline's trend line (de-emphasised). */
   trend: "var(--muted-foreground)",
 } as const;

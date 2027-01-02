@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   CATEGORICAL_SLOTS,
   assertChartShape,
+  TONE_COLOR,
   categoricalColor,
   colorSeries,
   foldSeries,
@@ -35,6 +36,20 @@ describe("colours", () => {
       "var(--chart-1)",
     ]);
     expect(
+      colorSeries(
+        [
+          { ...s("a", [1]), tone: "positive" },
+          { ...s("b", [1]), tone: "negative" },
+          s("c", [1]),
+        ],
+        false,
+      ).map((x) => x.color),
+    ).toEqual([
+      TONE_COLOR.positive,
+      TONE_COLOR.negative,
+      "var(--categorical-3)",
+    ]);
+    expect(
       colorSeries([{ ...s("a", [1]), color: "red" }], false).map(
         (x) => x.color,
       ),
@@ -56,6 +71,14 @@ describe("colours", () => {
 });
 
 describe("foldSeries", () => {
+  it("keeps every series when each pins its colour: no slot runs out", () => {
+    const eleven = Array.from({ length: CATEGORICAL_SLOTS + 1 }, (_, i) => ({
+      ...s(`s${i}`, [1]),
+      color: "red",
+    }));
+    expect(foldSeries(eleven)).toEqual(eleven);
+  });
+
   it("leaves up to the slot count untouched", () => {
     const ten = Array.from({ length: 10 }, (_, i) => s(`s${i}`, [i]));
     expect(foldSeries(ten)).toEqual(ten);

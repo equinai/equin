@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
@@ -8,7 +8,7 @@ import {
   foldSeries,
   formatAxis,
   formatSigned,
-  formatValue,
+  formatExact,
   linePaths,
   linearScale,
   niceTicks,
@@ -56,8 +56,13 @@ export interface TimeChartProps {
   onPick?: (index: number) => void;
   /** The tooltip's footer when `onPick` is set. */
   pickHint?: string;
-  /** Default true; the legend still only shows for ≥ 2 series or a compare line. */
+  /** Default true; the legend still only shows for ≥ 2 series, a `split` or a compare line. */
   showLegend?: boolean;
+  /**
+   * Each legend entry hides or shows its series; the scale refits to what is
+   * left and every series keeps its colour. Default false.
+   */
+  hideable?: boolean;
 }
 
 const MARGIN = { l: 46, r: 10, t: 8, b: 24 } as const;
@@ -94,10 +99,23 @@ export function TimeChart({
   onPick,
   pickHint = "Click for details",
   showLegend = true,
+  hideable = false,
 }: TimeChartProps): ReactNode {
   const n = buckets.length;
   assertChartShape(kind, n, rawSeries, compare);
-  const series = colorSeries(foldSeries(rawSeries), split);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const allSeries = useMemo(
+    () => colorSeries(foldSeries(rawSeries), split),
+    [rawSeries, split],
+  );
+  // A hidden series keeps its place (a mirror needs both) and draws nothing.
+  const series = useMemo(
+    () =>
+      allSeries.map((s) =>
+        hidden.has(s.key) ? { ...s, values: s.values.map(() => null) } : s,
+      ),
+    [allSeries, hidden],
+  );
 
   const [ref, width] = useElementSize((s) => s.width);
   const W = Math.max(width, MIN_WIDTH);
@@ -106,84 +124,41 @@ export function TimeChart({
   const band = n > 0 ? iw / n : 0;
   const cursor = useBucketCursor(n, band, onPick);
 
+  const isBars = BAR_KINDS.has(kind);
+  const { ticks, Y } = useMemo(
+    () => yScale(kind, buckets.length, series, compare, unit, ih),
+    [kind, buckets, series, compare, unit, ih],
+  );
+  // Kept across hovers: a dense chart has thousands of bars, and moving the
+  // cursor must not draw them again.
+  const bars = useMemo(
+    () => (isBars ? drawBars(kind, buckets, series, band, Y) : []),
+    [isBars, kind, buckets, series, band, Y],
+  );
+  const barLayer = useMemo(() => <g>{bars.map((b) => b.mark)}</g>, [bars]);
+
   if (n === 0) return <ChartState state="empty" height={height} />;
 
-  const { lo, hi } = valueDomain(kind, n, series, compare);
-  const ticks = niceTicks(lo, hi, 4);
-  const Y = linearScale(
-    [ticks[0]!, ticks[ticks.length - 1]!],
-    [MARGIN.t + ih, MARGIN.t],
-  );
-  const X = (i: number) => MARGIN.l + (i + 0.5) * band;
+  const X = bucketX(band);
   const zeroY = Y(0);
-  const bw = Math.max(1, Math.min(MARK.maxBar, band * 0.7, band - 2));
   const every = labelEvery(n, iw);
-  const isBars = BAR_KINDS.has(kind);
   const hover = cursor.active;
   const partial = (i: number) => buckets[i]?.partial === true;
-  const barOpacity = (i: number) =>
-    hover !== null && hover !== i ? MARK.dimOpacity : 1;
-
-  const bar = (key: string, i: number, d: string, fill: string) =>
-    d ? (
-      <path
-        key={key}
-        d={d}
-        fill={fill}
-        opacity={barOpacity(i)}
-        fillOpacity={partial(i) ? MARK.partialOpacity : 1}
-        data-mark="bar"
-        data-partial={partial(i) || undefined}
-      />
-    ) : null;
 
   const marks: ReactNode[] = [];
-  if (kind === "stack") {
-    for (let i = 0; i < n; i++) {
-      for (const seg of stackSegments(series, i)) {
-        const d = offsetBarPath(
-          X(i),
-          bw,
-          Y(seg.from),
-          Y(seg.to),
-          seg.from > 0 ? MARK.stackGap : 0,
-          seg.top ? MARK.radius : 0,
-        );
-        marks.push(bar(`${i}-${seg.key}`, i, d, series[seg.index]!.color));
-      }
-    }
-  } else if (kind === "mirror") {
-    const [up, down] = series as [ColoredSeries, ColoredSeries];
-    for (let i = 0; i < n; i++) {
-      const u = nonNegative(up, i);
-      const v = nonNegative(down, i);
-      if (u)
-        marks.push(
-          bar(
-            `u${i}`,
-            i,
-            offsetBarPath(X(i), bw, zeroY, Y(u), MARK.zeroGap, MARK.radius),
-            up.color,
-          ),
-        );
-      if (v)
-        marks.push(
-          bar(
-            `d${i}`,
-            i,
-            offsetBarPath(X(i), bw, zeroY, Y(-v), MARK.zeroGap, MARK.radius),
-            down.color,
-          ),
-        );
-    }
-  } else if (kind === "net") {
-    const only = series[0]!;
-    for (let i = 0; i < n; i++) {
-      const v = only.values[i] ?? null;
-      if (!v) continue;
-      const d = offsetBarPath(X(i), bw, zeroY, Y(v), MARK.zeroGap, MARK.radius);
-      marks.push(bar(`n${i}`, i, d, v > 0 ? CHART.positive : CHART.negative));
-    }
+  if (isBars) {
+    // Every bar dims under the cursor, and the hovered bucket's draw again on top.
+    marks.push(
+      <g key="bars" opacity={hover === null ? 1 : MARK.dimOpacity}>
+        {barLayer}
+      </g>,
+    );
+    if (hover !== null)
+      marks.push(
+        <g key="hovered" data-hovered="">
+          {bars.filter((b) => b.bucket === hover).map((b) => b.mark)}
+        </g>,
+      );
   } else {
     for (const s of series) {
       const points = plot(s.values, X, Y);
@@ -269,7 +244,13 @@ export function TimeChart({
         x={X(hover)}
         width={W}
         title={buckets[hover]!.label + (partial(hover) ? " (so far)" : "")}
-        rows={tooltipRows(kind, series, compare, hover, unit)}
+        rows={tooltipRows(
+          kind,
+          series.filter((s) => !hidden.has(s.key)),
+          compare,
+          hover,
+          unit,
+        )}
         footer={onPick ? pickHint : undefined}
       />
     );
@@ -278,9 +259,21 @@ export function TimeChart({
     <Stack gap="sm">
       {showLegend && (
         <Legend
-          series={series}
+          series={allSeries}
           kind={kind}
           compareLabel={compare?.label ?? null}
+          split={split}
+          hidden={hidden}
+          onToggle={
+            hideable
+              ? (key) =>
+                  setHidden((h) => {
+                    const next = new Set(h);
+                    if (!next.delete(key)) next.add(key);
+                    return next;
+                  })
+              : undefined
+          }
         />
       )}
       {/* The positioned host the tooltip's <Placed> resolves against. */}
@@ -376,6 +369,90 @@ export function TimeChart({
   );
 }
 
+/** The y ticks and scale of a chart `ih` px tall; counts tick in whole numbers. */
+function yScale(
+  kind: TimeChartKind,
+  n: number,
+  series: readonly ColoredSeries[],
+  compare: ChartCompare | null,
+  unit: ChartUnit,
+  ih: number,
+): { ticks: number[]; Y: (v: number) => number } {
+  const { lo, hi } = valueDomain(kind, n, series, compare);
+  const ticks = niceTicks(lo, hi, 4, unit === "count" || unit === "lines");
+  const Y = linearScale(
+    [ticks[0]!, ticks[ticks.length - 1]!],
+    [MARGIN.t + ih, MARGIN.t],
+  );
+  return { ticks, Y };
+}
+
+/** The x of each bucket's centre. */
+function bucketX(band: number): (i: number) => number {
+  return (i) => MARGIN.l + (i + 0.5) * band;
+}
+
+/** Every bar of a `stack`, `mirror` or `net` chart, with the bucket it is in. */
+function drawBars(
+  kind: TimeChartKind,
+  buckets: readonly ChartBucket[],
+  series: readonly ColoredSeries[],
+  band: number,
+  Y: (v: number) => number,
+): { bucket: number; mark: ReactNode }[] {
+  const X = bucketX(band);
+  const zeroY = Y(0);
+  const bw = Math.max(1, Math.min(MARK.maxBar, band * 0.7));
+  // A full gap between the segments of a hairline column would read as dots.
+  const stackGap = Math.min(MARK.stackGap, bw / 4);
+  const out: { bucket: number; mark: ReactNode }[] = [];
+  const bar = (key: string, bucket: number, d: string, fill: string) => {
+    if (!d) return;
+    const partial = buckets[bucket]!.partial === true;
+    out.push({
+      bucket,
+      mark: (
+        <path
+          key={key}
+          d={d}
+          fill={fill}
+          fillOpacity={partial ? MARK.partialOpacity : 1}
+          data-mark="bar"
+          data-partial={partial || undefined}
+        />
+      ),
+    });
+  };
+  const offZero = (i: number, v: number) =>
+    offsetBarPath(X(i), bw, zeroY, Y(v), MARK.zeroGap, MARK.radius);
+  for (let i = 0; i < buckets.length; i++) {
+    if (kind === "stack") {
+      for (const seg of stackSegments(series, i)) {
+        const d = offsetBarPath(
+          X(i),
+          bw,
+          Y(seg.from),
+          Y(seg.to),
+          seg.from > 0 ? stackGap : 0,
+          seg.top ? MARK.radius : 0,
+        );
+        bar(`${i}-${seg.key}`, i, d, series[seg.index]!.color);
+      }
+    } else if (kind === "mirror") {
+      const [up, down] = series as [ColoredSeries, ColoredSeries];
+      const u = nonNegative(up, i);
+      const v = nonNegative(down, i);
+      if (u) bar(`u${i}`, i, offZero(i, u), up.color);
+      if (v) bar(`d${i}`, i, offZero(i, -v), down.color);
+    } else {
+      const v = series[0]!.values[i] ?? null;
+      if (v)
+        bar(`n${i}`, i, offZero(i, v), v > 0 ? CHART.positive : CHART.negative);
+    }
+  }
+  return out;
+}
+
 /** A 2px round-joined line in the series colour. */
 function lineProps(color: string) {
   return {
@@ -453,7 +530,7 @@ function tooltipRows(
       rows.push({
         key: "__total",
         shape: "none",
-        value: formatValue(unit, stackTotal(series, i)),
+        value: formatExact(unit, stackTotal(series, i)),
         label: "Total",
       });
     }
@@ -464,7 +541,7 @@ function tooltipRows(
         key: s.key,
         shape,
         color: s.color,
-        value: formatValue(unit, s.values[i] ?? null),
+        value: formatExact(unit, s.values[i] ?? null),
         label: s.label,
       });
     }
@@ -473,7 +550,7 @@ function tooltipRows(
     rows.push({
       key: "__compare",
       shape: "dash",
-      value: formatValue(unit, compare.values[i] ?? null),
+      value: formatExact(unit, compare.values[i] ?? null),
       label: compare.label,
     });
   }

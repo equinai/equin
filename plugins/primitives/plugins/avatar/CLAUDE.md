@@ -182,6 +182,7 @@ color palette.
     - `primitives/app-shell`
     - `primitives/data-view/gallery`
     - `primitives/data-view/icons`
+    - `stats/commits`
 - Core:
   - Exports (types):
     - `AvatarColor`

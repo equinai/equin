@@ -1,31 +1,16 @@
 import { useMemo } from "react";
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
+  CHART_HEIGHT,
   LiveChart,
-  axisProps,
+  chartBuckets,
   fillGaps,
-  gridProps,
-  lineCursor,
-  tooltipContentStyle,
-  tooltipLabelStyle,
-  numericTooltip,
 } from "@plugins/stats/plugins/commits/web";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { costDaily, type CostDay } from "../../shared/values";
 import { cumulativeCost, costDaysNote } from "../../shared/derive";
 import { useShowEmptyDays } from "@plugins/stats/web";
-import { formatUsd } from "@plugins/fields/plugins/money/core";
-import { formatUsdCompact } from "@plugins/stats/plugins/cost/plugins/format/core";
 import { useScope } from "./use-scope";
-import { ONE_SERIES } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
 
 export function CumulativeCostChart() {
   const { scope } = useScope();
@@ -35,6 +20,7 @@ export function CumulativeCostChart() {
     <LiveChart
       read={daily}
       subject="the daily cost"
+      size="kit"
       isEmpty={(d) => d.days.length === 0}
       emptyText="No cost recorded yet."
       note={costDaysNote}
@@ -51,36 +37,19 @@ function CumulativeCostBody({ days }: { days: readonly CostDay[] }) {
     return showEmptyDays ? fillGaps(raw, "date", "day", "carry") : raw;
   }, [days, showEmptyDays]);
   return (
-    <>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={points}
-          margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-        >
-          <CartesianGrid {...gridProps} />
-          <XAxis dataKey="date" {...axisProps} minTickGap={32} />
-          <YAxis {...axisProps} width={56} tickFormatter={formatUsdCompact} />
-          <Tooltip
-            isAnimationActive={false}
-            contentStyle={tooltipContentStyle}
-            labelStyle={tooltipLabelStyle}
-            cursor={lineCursor}
-            formatter={numericTooltip((value) => [
-              formatUsd(value),
-              "Cumulative",
-            ])}
-          />
-          <Line
-            type="monotone"
-            dataKey="cost"
-            stroke={ONE_SERIES}
-            strokeWidth={2}
-            dot={false}
-            activeDot={{ r: 4 }}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </>
+    <TimeChart
+      label="Cumulative cost"
+      kind="line"
+      unit="usd"
+      buckets={chartBuckets(points.map((p) => p.date))}
+      series={[
+        {
+          key: "cost",
+          label: "Cumulative",
+          values: points.map((p) => p.cost),
+        },
+      ]}
+      height={CHART_HEIGHT}
+    />
   );
 }

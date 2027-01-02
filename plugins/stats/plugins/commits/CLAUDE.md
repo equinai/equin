@@ -10,7 +10,7 @@
     - `Stats.Chart` "Commits" → `CommitsSection`
     - `Stats.Chart` "Lines changed" → `LinesChartsSection`
     - `ConfigV2.WebRegister` "config"
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×4
     - `config_v2` ×3
     - `conversations/conversation-category` ×3
@@ -24,10 +24,13 @@
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
+    - `primitives/metrics/chart-kit.TimeChart`
   - Exports (types): `LiveChartSize`
   - Exports (values):
     - `axisProps`
     - `barCursor`
+    - `CHART_HEIGHT`
+    - `chartBuckets`
     - `ChartState`
     - `fillGaps`
     - `gridProps`
@@ -37,6 +40,7 @@
     - `tooltipContentStyle`
     - `tooltipLabelStyle`
     - `tooltipNumberFormatter`
+    - `TOTAL_STROKE`
     - `yAxisFormatter`
 - Server:
   - Contributes:

@@ -14,6 +14,7 @@ import {
   axisProps,
   barCursor,
   gridProps,
+  TOTAL_STROKE,
   tooltipContentStyle,
   tooltipLabelStyle,
   yAxisFormatter,
@@ -33,22 +34,10 @@ import {
   formatUsdCompact,
   formatTokensCompact,
 } from "@plugins/stats/plugins/cost/plugins/format/core";
+import { categoricalColor } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
 import { useScope } from "./use-scope";
 
-const FAMILY_PALETTE: Record<string, string> = {
-  opus: "#7c3aed",
-  sonnet: "#2563eb",
-  haiku: "#16a34a",
-};
-const FALLBACK_PALETTE = ["#dc2626", "#f59e0b", "#0891b2", "#db2777"];
-
-function colorFor(family: string, idx: number): string {
-  return (
-    FAMILY_PALETTE[family] ??
-    FALLBACK_PALETTE[idx % FALLBACK_PALETTE.length] ??
-    "#64748b"
-  );
-}
+// Still recharts: the kit cannot draw lines over stacked bars.
 
 function flattenCost(
   points: readonly Point[],
@@ -157,7 +146,7 @@ function AvgCostBody({
                     dataKey={fam}
                     name={fam}
                     stackId="cost"
-                    fill={colorFor(fam, i)}
+                    fill={categoricalColor(i)}
                     isAnimationActive={false}
                   />
                 ))}
@@ -167,7 +156,7 @@ function AvgCostBody({
                     type="monotone"
                     dataKey={`r7_${fam}`}
                     name={`${fam} 7d avg`}
-                    stroke={colorFor(fam, i)}
+                    stroke={categoricalColor(i)}
                     strokeWidth={2}
                     strokeDasharray="4 3"
                     dot={false}
@@ -181,7 +170,7 @@ function AvgCostBody({
                   type="monotone"
                   dataKey="rolling7Cost"
                   name="total 7d avg"
-                  stroke="var(--foreground)"
+                  stroke={TOTAL_STROKE}
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
@@ -234,7 +223,7 @@ function AvgCostBody({
                     dataKey={fam}
                     name={fam}
                     stackId="tokens"
-                    fill={colorFor(fam, i)}
+                    fill={categoricalColor(i)}
                     isAnimationActive={false}
                   />
                 ))}
@@ -244,7 +233,7 @@ function AvgCostBody({
                     type="monotone"
                     dataKey={`r7_${fam}`}
                     name={`${fam} 7d avg`}
-                    stroke={colorFor(fam, i)}
+                    stroke={categoricalColor(i)}
                     strokeWidth={2}
                     strokeDasharray="4 3"
                     dot={false}
@@ -258,7 +247,7 @@ function AvgCostBody({
                   type="monotone"
                   dataKey="rolling7Tokens"
                   name="total 7d avg"
-                  stroke="var(--foreground)"
+                  stroke={TOTAL_STROKE}
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}

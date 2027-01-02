@@ -24,6 +24,7 @@ import {
   numericTooltip,
 } from "@plugins/stats/plugins/commits/web";
 import { useShowEmptyDays } from "@plugins/stats/web";
+import { categoricalColor } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
   tasksHistory,
@@ -31,10 +32,12 @@ import {
   type TaskHistoryDay,
 } from "../../shared";
 
-const ADDED_COLOR = "var(--chart-active, #f59e0b)";
-const COMPLETED_COLOR = "var(--chart-completed, #16a34a)";
-const DROPPED_COLOR = "var(--chart-dropped, #dc2626)";
-const NET_COLOR = "var(--chart-total, #2563eb)";
+// Still recharts: the kit has no side-by-side bars, nor a line over bars.
+// Slots in the cumulative chart's order, so a status has one colour in both.
+const NET_COLOR = categoricalColor(0);
+const COMPLETED_COLOR = categoricalColor(1);
+const ADDED_COLOR = categoricalColor(2);
+const DROPPED_COLOR = categoricalColor(3);
 
 type SeriesKey = "added" | "completed" | "dropped" | "net";
 

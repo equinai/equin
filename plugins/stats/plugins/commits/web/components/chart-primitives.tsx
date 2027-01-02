@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ChartBucket } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 
 /**
@@ -23,6 +24,18 @@ export function ChartState({
       </Text>
     );
   return <>{children}</>;
+}
+
+/** The height of a Stats chart drawn by the chart kit (`LiveChart size="kit"`). */
+export const CHART_HEIGHT = 256;
+
+/** The chart kit's x positions for date keys (`2026-12-03`, `2026-12-03 14:00`). */
+export function chartBuckets(keys: readonly string[]): ChartBucket[] {
+  return keys.map((key) => ({
+    // The axis drops a day's or an hour's year, to fit; the tooltip has it.
+    short: key.length >= 10 ? key.slice(5) : key,
+    label: key,
+  }));
 }
 
 export const axisProps = {
@@ -70,6 +83,9 @@ export const lineCursor = {
 };
 
 export const barCursor = { fill: "var(--muted)", opacity: 0.3 };
+
+/** The stroke of every series together: neutral, beside the coloured parts. */
+export const TOTAL_STROKE = "var(--foreground)";
 
 export const gridProps = {
   strokeDasharray: "3 3",

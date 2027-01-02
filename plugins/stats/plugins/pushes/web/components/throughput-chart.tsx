@@ -1,26 +1,13 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
+import { CHART_HEIGHT, chartBuckets } from "@plugins/stats/plugins/commits/web";
 import { pushesThroughput, type PushBucket } from "../../shared/values";
 import { PushChartFrame } from "./push-chart-frame";
-import {
-  axisProps,
-  barCursor,
-  gridProps,
-  tooltipContentStyle,
-  tooltipLabelStyle,
-  tooltipNumberFormatter,
-  yAxisFormatter,
-  numericTooltip,
-} from "@plugins/stats/plugins/commits/web";
+
+const SERIES = [
+  { key: "success", label: "Success", tone: "positive" },
+  { key: "failed", label: "Failed", tone: "negative" },
+] as const;
 
 export function ThroughputChart({ bucket }: { bucket: PushBucket }) {
   const result = useLive(pushesThroughput, { bucket });
@@ -33,50 +20,16 @@ export function ThroughputChart({ bucket }: { bucket: PushBucket }) {
       result={result}
     >
       {(points) => (
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={points}
-            margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-          >
-            <CartesianGrid {...gridProps} />
-            <XAxis dataKey="bucket" {...axisProps} minTickGap={32} />
-            <YAxis
-              {...axisProps}
-              allowDecimals={false}
-              width={48}
-              tickFormatter={yAxisFormatter}
-            />
-            <Tooltip
-              isAnimationActive={false}
-              contentStyle={tooltipContentStyle}
-              labelStyle={tooltipLabelStyle}
-              cursor={barCursor}
-              formatter={numericTooltip((value, name) => [
-                tooltipNumberFormatter(value),
-                name === "success" ? "Success" : "Failed",
-              ])}
-            />
-            <Legend
-              formatter={(value: string) =>
-                value === "success" ? "Success" : "Failed"
-              }
-            />
-            <Bar
-              dataKey="success"
-              stackId="a"
-              fill="#10b981"
-              radius={[0, 0, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="failed"
-              stackId="a"
-              fill="#ef4444"
-              radius={[2, 2, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </ResponsiveContainer>
+        <TimeChart
+          label="Pushes, by outcome"
+          kind="stack"
+          buckets={chartBuckets(points.map((p) => p.bucket))}
+          series={SERIES.map((s) => ({
+            ...s,
+            values: points.map((p) => p[s.key]),
+          }))}
+          height={CHART_HEIGHT}
+        />
       )}
     </PushChartFrame>
   );

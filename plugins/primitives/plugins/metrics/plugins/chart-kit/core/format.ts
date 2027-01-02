@@ -83,10 +83,29 @@ export function formatValue(unit: ChartUnit, v: ChartValue): string {
   return v === null ? NO_VALUE : VALUE[unit](v);
 }
 
-/** Like {@link formatValue} with an explicit `+` on positive values (a net or a delta). */
+/**
+ * A value for a chart's tooltip, counts and dollars in full: 95,912 and
+ * $95,912.34, where {@link formatValue} compacts.
+ */
+export function formatExact(unit: ChartUnit, v: ChartValue): string {
+  if (v === null) return NO_VALUE;
+  const a = Math.abs(v);
+  switch (unit) {
+    case "count":
+    case "lines":
+      return sign(v) + whole.format(a);
+    case "usd":
+      return `${sign(v)}$${cents.format(a)}`;
+    case "seconds":
+    case "percent":
+      return VALUE[unit](v);
+  }
+}
+
+/** Like {@link formatExact} with an explicit `+` on positive values (a net or a delta). */
 export function formatSigned(unit: ChartUnit, v: ChartValue): string {
   if (v === null) return NO_VALUE;
-  return (v > 0 ? "+" : "") + VALUE[unit](v);
+  return (v > 0 ? "+" : "") + formatExact(unit, v);
 }
 
 /**

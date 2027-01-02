@@ -16,13 +16,21 @@ export function niceStep(x: number): number {
  * Round tick values covering `[lo, hi]` in about `count` steps. The first tick
  * is at or below `lo`, the last at or above `hi`. An empty span (`lo === hi`,
  * e.g. every value is 0) widens to `[lo, lo + 1]` so the axis still has a scale.
+ * `whole` keeps every tick an integer, for a scale of things that are counted.
  */
-export function niceTicks(lo: number, hi: number, count = 4): number[] {
+export function niceTicks(
+  lo: number,
+  hi: number,
+  count = 4,
+  whole = false,
+): number[] {
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) {
     throw new Error(`niceTicks: invalid domain [${lo}, ${hi}]`);
   }
   const top = hi === lo ? lo + 1 : hi;
-  const step = niceStep((top - lo) / Math.max(1, count));
+  const nice = niceStep((top - lo) / Math.max(1, count));
+  // The only nice steps that are not integers: those under 1, and 2.5.
+  const step = whole && !Number.isInteger(nice) ? (nice < 1 ? 1 : 5) : nice;
   const start = Math.floor(lo / step) * step;
   const end = Math.ceil(top / step) * step;
   const out: number[] = [];

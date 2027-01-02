@@ -31,12 +31,18 @@ export function categoricalColor(index: number): string {
  */
 export const ONE_SERIES = "var(--chart-1)";
 
+/** The status colour of a good / bad series (and of `net` bars above / below zero). */
+export const TONE_COLOR = {
+  positive: "var(--success)",
+  negative: "var(--destructive)",
+} as const;
+
 /** A series with its colour resolved. */
 export type ColoredSeries = ChartSeries & { color: string };
 
 /**
- * Resolve each series' colour: its own, else {@link ONE_SERIES} when it is the
- * only series of a chart that is not a split, else its categorical slot by
+ * Resolve each series' colour: its own, else its tone's, else {@link ONE_SERIES}
+ * when it is the only series of a chart that is not a split, else its categorical slot by
  * index. A split's members keep their slot even alone, so a member does not
  * change hue when a sibling appears.
  */
@@ -47,7 +53,10 @@ export function colorSeries(
   const oneHue = !split && series.length === 1;
   return series.map((s, i) => ({
     ...s,
-    color: s.color ?? (oneHue ? ONE_SERIES : categoricalColor(i)),
+    color:
+      s.color ??
+      (s.tone && TONE_COLOR[s.tone]) ??
+      (oneHue ? ONE_SERIES : categoricalColor(i)),
   }));
 }
 
@@ -58,10 +67,12 @@ export const OTHER_KEY = "__other";
  * Keep at most `CATEGORICAL_SLOTS` series: the first `CATEGORICAL_SLOTS - 1`
  * as they are, and the rest summed into one "Other" series. A bucket where any
  * folded series is `null` (not covered) is `null` in "Other" — a partial sum
- * would understate it.
+ * would understate it. Series that all pin their own colour need no slots, so
+ * they are never folded.
  */
 export function foldSeries(series: readonly ChartSeries[]): ChartSeries[] {
-  if (series.length <= CATEGORICAL_SLOTS) return [...series];
+  if (series.length <= CATEGORICAL_SLOTS || series.every((s) => s.color))
+    return [...series];
   const keep = series.slice(0, CATEGORICAL_SLOTS - 1);
   const tail = series.slice(CATEGORICAL_SLOTS - 1);
   const n = tail[0]!.values.length;

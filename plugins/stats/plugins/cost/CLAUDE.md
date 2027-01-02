@@ -117,10 +117,11 @@ as ccusage reads it.
     - `Stats.Chart` "Average cost per conversation" → `AvgCostPerConversationChart`
     - `Stats.Chart` "Cost distribution per conversation" → `CostDistributionChart`
     - `Stats.Chart` "Top conversations by cost" → `TopConversationsTable`
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `stats/commits` ×10
+  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `stats/commits` ×12
     - `config_v2` ×3
     - `primitives/data-view` ×3
+    - `primitives/metrics/chart-kit` ×2
     - `stats` ×2
     - `conversations/conversation-view.conversationPane`
     - `network/live/live-state.foldResource`

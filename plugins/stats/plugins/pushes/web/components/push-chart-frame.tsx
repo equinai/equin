@@ -39,6 +39,7 @@ export function PushChartFrame<Point extends { bucket: string }>({
       <LiveChart
         read={result}
         subject={subject}
+        size="kit"
         isEmpty={(d) => d.points.length === 0}
         emptyText="No pushes yet."
       >

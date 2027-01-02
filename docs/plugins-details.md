@@ -64437,6 +64437,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/app-shell`
           - `primitives/data-view/gallery`
           - `primitives/data-view/icons`
+          - `stats/commits`
       - Core:
         - Exports (types):
           - `AvatarColor`
@@ -71751,6 +71752,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats/commits`
               - `stats/cost`
               - `stats/pushes`
+              - `stats/scoreboard`
+              - `stats/tasks`
           - Core:
             - Exports (types):
               - `ChartBucket`
@@ -71770,6 +71773,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorSeries`
               - `foldSeries`
               - `formatAxis`
+              - `formatExact`
               - `formatSigned`
               - `formatValue`
               - `HEAT_EMPTY`
@@ -71784,6 +71788,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ONE_SERIES`
               - `stackSegments`
               - `stackTotal`
+              - `TONE_COLOR`
               - `valueDomain`
     - **`multi-select`** — Checkbox multi-select primitive: provider, hooks, the drawn SelectionBox, Escape-to-clear, and the SelectionBar (a top strip or a bottom pill) for list plugins.
       - Web:
@@ -78703,7 +78708,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Stats.Chart` "Commits" → `CommitsSection`
           - `Stats.Chart` "Lines changed" → `LinesChartsSection`
           - `ConfigV2.WebRegister` "config"
-        - Uses: 22 symbols — full list in [`plugins/stats/plugins/commits/REFERENCE.md`](../plugins/stats/plugins/commits/REFERENCE.md)
+        - Uses: 23 symbols — full list in [`plugins/stats/plugins/commits/REFERENCE.md`](../plugins/stats/plugins/commits/REFERENCE.md)
           - `network/live/live-state` ×4
           - `config_v2` ×3
           - `conversations/conversation-category` ×3
@@ -78717,10 +78722,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
+          - `primitives/metrics/chart-kit.TimeChart`
         - Exports (types): `LiveChartSize`
         - Exports (values):
           - `axisProps`
           - `barCursor`
+          - `CHART_HEIGHT`
+          - `chartBuckets`
           - `ChartState`
           - `fillGaps`
           - `gridProps`
@@ -78730,6 +78738,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tooltipContentStyle`
           - `tooltipLabelStyle`
           - `tooltipNumberFormatter`
+          - `TOTAL_STROKE`
           - `yAxisFormatter`
       - Server:
         - Contributes:
@@ -78790,10 +78799,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Stats.Chart` "Average cost per conversation" → `AvgCostPerConversationChart`
           - `Stats.Chart` "Cost distribution per conversation" → `CostDistributionChart`
           - `Stats.Chart` "Top conversations by cost" → `TopConversationsTable`
-        - Uses: 26 symbols — full list in [`plugins/stats/plugins/cost/REFERENCE.md`](../plugins/stats/plugins/cost/REFERENCE.md)
-          - `stats/commits` ×10
+        - Uses: 30 symbols — full list in [`plugins/stats/plugins/cost/REFERENCE.md`](../plugins/stats/plugins/cost/REFERENCE.md)
+          - `stats/commits` ×12
           - `config_v2` ×3
           - `primitives/data-view` ×3
+          - `primitives/metrics/chart-kit` ×2
           - `stats` ×2
           - `conversations/conversation-view.conversationPane`
           - `network/live/live-state.foldResource`
@@ -78883,18 +78893,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/css/toggle-chip.SegmentedControl`
+          - `primitives/metrics/chart-kit.TimeChart`
           - `stats.Stats`
           - `stats.useShowEmptyDays`
-          - `stats/commits.axisProps`
-          - `stats/commits.barCursor`
+          - `stats/commits.CHART_HEIGHT`
+          - `stats/commits.chartBuckets`
           - `stats/commits.fillGaps`
-          - `stats/commits.gridProps`
           - `stats/commits.LiveChart`
-          - `stats/commits.numericTooltip`
-          - `stats/commits.tooltipContentStyle`
-          - `stats/commits.tooltipLabelStyle`
-          - `stats/commits.tooltipNumberFormatter`
-          - `stats/commits.yAxisFormatter`
       - Server:
         - Contributes:
           - `resource.declare` "stats.pushes.step-breakdown"
@@ -79009,10 +79014,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `weekOf`
       - Cross-plugin:
         - Uses tokens:
-          - `ui/tokens/chart --chart-1`
-          - `ui/tokens/chart --chart-2`
-          - `ui/tokens/chart --chart-3`
-          - `ui/tokens/chart --chart-4`
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --muted-foreground`
@@ -79036,13 +79037,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.useLive`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
+          - `primitives/metrics/chart-kit.TimeChart`
           - `stats.Stats`
           - `stats.useShowEmptyDays`
           - `stats/commits.axisProps`
           - `stats/commits.barCursor`
+          - `stats/commits.CHART_HEIGHT`
+          - `stats/commits.chartBuckets`
           - `stats/commits.fillGaps`
           - `stats/commits.gridProps`
-          - `stats/commits.lineCursor`
           - `stats/commits.LiveChart`
           - `stats/commits.numericTooltip`
           - `stats/commits.tooltipContentStyle`
@@ -85162,7 +85165,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/website/shell`
               - `primitives/css/ui-kit`
               - `primitives/metrics/chart-kit`
-              - `stats/scoreboard`
               - `ui/tokens/heatmap`
             - Imported by:
               - `apps/deploy/shell`

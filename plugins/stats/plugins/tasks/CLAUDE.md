@@ -11,13 +11,15 @@
     - `network/live.useLive`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
+    - `primitives/metrics/chart-kit.TimeChart`
     - `stats.Stats`
     - `stats.useShowEmptyDays`
     - `stats/commits.axisProps`
     - `stats/commits.barCursor`
+    - `stats/commits.CHART_HEIGHT`
+    - `stats/commits.chartBuckets`
     - `stats/commits.fillGaps`
     - `stats/commits.gridProps`
-    - `stats/commits.lineCursor`
     - `stats/commits.LiveChart`
     - `stats/commits.numericTooltip`
     - `stats/commits.tooltipContentStyle`

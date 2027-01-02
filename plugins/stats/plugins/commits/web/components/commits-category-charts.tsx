@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   Area,
-  Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Legend,
@@ -18,6 +16,12 @@ import {
   autoColorKey,
   useCategoryAvatars,
 } from "@plugins/conversations/plugins/conversation-category/web";
+import {
+  AVATAR_COLOR_NAMES,
+  type AvatarColor,
+} from "@plugins/primitives/plugins/avatar/core";
+import { categoricalColor } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
   commitsCountsByCategory,
@@ -26,8 +30,9 @@ import {
 } from "../../shared";
 import { LiveChart } from "./live-chart";
 import {
+  CHART_HEIGHT,
   axisProps,
-  barCursor,
+  chartBuckets,
   fillGaps,
   gridProps,
   lineCursor,
@@ -38,21 +43,12 @@ import {
   numericTooltip,
 } from "./chart-primitives";
 
-// Tailwind -400 shades as hex, matching the avatar swatch colors
-const COLOR_KEY_HEX: Record<string, string> = {
-  sky: "#38bdf8",
-  emerald: "#34d399",
-  amber: "#fbbf24",
-  rose: "#fb7185",
-  violet: "#a78bfa",
-  indigo: "#818cf8",
-  teal: "#2dd4bf",
-  pink: "#f472b6",
-  orange: "#fb923c",
-  slate: "#94a3b8",
-};
 const UNKNOWN_KEY = "Unknown";
-const UNKNOWN_COLOR = "#94a3b8";
+
+// An avatar colour name is a categorical slot, in slot order.
+function avatarColor(name: AvatarColor): string {
+  return categoricalColor(AVATAR_COLOR_NAMES.indexOf(name));
+}
 
 // Colors come from the ITEM's own configured avatar within this category, so
 // two categories can reuse the same item name without sharing a color.
@@ -60,9 +56,11 @@ function useItemColorFn(categoryId: string): (item: string) => string {
   const avatars = useCategoryAvatars(categoryId);
   return useCallback(
     (item: string): string => {
-      if (item === UNKNOWN_KEY) return UNKNOWN_COLOR;
-      const colorKey = avatars[item]?.color ?? autoColorKey(item);
-      return COLOR_KEY_HEX[colorKey] ?? UNKNOWN_COLOR;
+      if (item === UNKNOWN_KEY) return avatarColor("slate");
+      const configured = AVATAR_COLOR_NAMES.find(
+        (name) => name === avatars[item]?.color,
+      );
+      return avatarColor(configured ?? autoColorKey(item));
     },
     [avatars],
   );
@@ -162,6 +160,7 @@ export function CumulativeCommitsCategoryChart({
   );
 }
 
+// Still recharts: the kit cannot stack areas.
 function CumulativeCommitsCategoryBody({
   data,
   categoryId,
@@ -257,6 +256,7 @@ export function CommitsRateCategoryChart({
       <LiveChart
         read={read}
         subject="the commit counts"
+        size="kit"
         isEmpty={(d) => d.points.length === 0}
         emptyText="No commits yet."
         note={commitPointsNote}
@@ -285,7 +285,6 @@ function CommitsRateCategoryBody({
 }) {
   const { showEmptyDays } = useShowEmptyDays();
   const colorFor = useItemColorFn(categoryId);
-  const { hidden, onLegendClick, legendFormatter } = useToggleable();
   const allKeys = useOrderedKeys(data);
   const flatPoints = useMemo(() => {
     const rawFlat = flattenByItem(data.points, allKeys);
@@ -295,46 +294,19 @@ function CommitsRateCategoryBody({
   }, [data.points, allKeys, showEmptyDays, bucket]);
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={flatPoints}
-              margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-            >
-              <CartesianGrid {...gridProps} />
-        <XAxis dataKey="x" {...axisProps} minTickGap={32} />
-              <YAxis
-                {...axisProps}
-                allowDecimals={false}
-                width={48}
-                tickFormatter={yAxisFormatter}
-              />
-              <Tooltip
-                isAnimationActive={false}
-                contentStyle={tooltipContentStyle}
-                labelStyle={tooltipLabelStyle}
-                cursor={barCursor}
-          formatter={numericTooltip((value, name) => [
-                  tooltipNumberFormatter(value),
-                  name,
-          ])}
-              />
-              <Legend
-                wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
-                onClick={onLegendClick}
-                formatter={legendFormatter}
-              />
-              {allKeys.map((item) => (
-                <Bar
-                  key={item}
-                  dataKey={item}
-                  name={item}
-                  stackId="item"
-                  fill={colorFor(item)}
-                  isAnimationActive={false}
-                  hide={!!hidden[item]}
-                />
-              ))}
-            </BarChart>
-    </ResponsiveContainer>
+    <TimeChart
+      label={`Commits per ${bucket}, by category`}
+      kind="stack"
+      split
+      buckets={chartBuckets(flatPoints.map((p) => String(p.x)))}
+      series={allKeys.map((item) => ({
+        key: item,
+        label: item,
+        color: colorFor(item),
+        values: flatPoints.map((p) => Number(p[item] ?? 0)),
+      }))}
+      height={CHART_HEIGHT}
+      hideable
+    />
   );
 }

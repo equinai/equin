@@ -17,6 +17,7 @@ export {
 export {
   CATEGORICAL_SLOTS,
   ONE_SERIES,
+  TONE_COLOR,
   assertChartShape,
   categoricalColor,
   colorSeries,
@@ -26,5 +27,11 @@ export {
   valueDomain,
   type ColoredSeries,
 } from "./layout";
-export { NO_VALUE, formatAxis, formatSigned, formatValue } from "./format";
+export {
+  NO_VALUE,
+  formatAxis,
+  formatExact,
+  formatSigned,
+  formatValue,
+} from "./format";
 export { HEAT_EMPTY, HEAT_LOW, heatLegendSteps, heatShade } from "./heat";

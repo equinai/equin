@@ -1,37 +1,22 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
+  CHART_HEIGHT,
   LiveChart,
-  axisProps,
-  barCursor,
+  chartBuckets,
   fillGaps,
-  gridProps,
-  tooltipContentStyle,
-  tooltipLabelStyle,
-  yAxisFormatter,
-  numericTooltip,
 } from "@plugins/stats/plugins/commits/web";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { costDaily, type CostDay } from "../../shared/values";
 import { costDaysNote } from "../../shared/derive";
 import { useShowEmptyDays } from "@plugins/stats/web";
-import { formatTokens } from "@plugins/stats/plugins/cost/plugins/format/core";
 import { useScope } from "./use-scope";
 
 const SERIES = [
-  { key: "cacheRead" as const, name: "Cache read", color: "#94a3b8" },
-  { key: "cacheCreation" as const, name: "Cache creation", color: "#0ea5e9" },
-  { key: "input" as const, name: "Input", color: "#2563eb" },
-  { key: "output" as const, name: "Output", color: "#16a34a" },
+  { key: "cacheRead" as const, label: "Cache read" },
+  { key: "cacheCreation" as const, label: "Cache creation" },
+  { key: "input" as const, label: "Input" },
+  { key: "output" as const, label: "Output" },
 ];
 
 export function TokenMixChart() {
@@ -41,7 +26,7 @@ export function TokenMixChart() {
     <LiveChart
       read={daily}
       subject="the daily token mix"
-      size="lg"
+      size="kit"
       isEmpty={(d) => d.days.length === 0}
       emptyText="No tokens recorded yet."
       note={costDaysNote}
@@ -63,68 +48,18 @@ function TokenMixBody({ days }: { days: readonly CostDay[] }) {
     }));
     return showEmptyDays ? fillGaps(raw, "date", "day") : raw;
   }, [days, showEmptyDays]);
-  const [hidden, setHidden] = useState<Record<string, boolean>>({});
-
-  const handleLegendClick = (payload: any) => {
-    const key = payload?.dataKey;
-    if (typeof key !== "string") return;
-    setHidden((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const legendFormatter = (value: string, entry: any) => {
-    const key = typeof entry?.dataKey === "string" ? entry.dataKey : undefined;
-    const isHidden = key ? (hidden[key] ?? false) : false;
-    return (
-      <span
-        style={{
-          opacity: isHidden ? 0.4 : 1,
-          cursor: "pointer",
-          userSelect: "none",
-        }}
-      >
-        {value}
-      </span>
-    );
-  };
 
   return (
-    <>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={points}
-          margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-        >
-          <CartesianGrid {...gridProps} />
-          <XAxis dataKey="date" {...axisProps} minTickGap={32} />
-          <YAxis {...axisProps} width={56} tickFormatter={yAxisFormatter} />
-          <Tooltip
-            isAnimationActive={false}
-            contentStyle={tooltipContentStyle}
-            labelStyle={tooltipLabelStyle}
-            cursor={barCursor}
-            formatter={numericTooltip((value, name) => [
-              formatTokens(value),
-              name,
-            ])}
-          />
-          <Legend
-            wrapperStyle={{ fontSize: 12 }}
-            onClick={handleLegendClick}
-            formatter={legendFormatter}
-          />
-          {SERIES.map((s) => (
-            <Bar
-              key={s.key}
-              dataKey={s.key}
-              name={s.name}
-              stackId="tokens"
-              fill={s.color}
-              isAnimationActive={false}
-              hide={hidden[s.key] ?? false}
-            />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-    </>
+    <TimeChart
+      label="Tokens per day, by kind"
+      kind="stack"
+      buckets={chartBuckets(points.map((p) => p.date))}
+      series={SERIES.map((s) => ({
+        ...s,
+        values: points.map((p) => p[s.key]),
+      }))}
+      height={CHART_HEIGHT}
+      hideable
+    />
   );
 }

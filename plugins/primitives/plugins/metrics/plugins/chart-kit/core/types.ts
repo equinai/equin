@@ -28,6 +28,13 @@ export interface ChartSeries {
    * neighbours, and pin `color` for an entity that must keep its hue alone.
    */
   color?: string;
+  /**
+   * What the series means, for one that IS a good or a bad outcome (pushes that
+   * succeeded / failed, lines added / removed): drawn in the theme's positive
+   * or negative status colour, the ones `net` bars use. Identity alone takes no
+   * tone. A pinned `color` wins over it.
+   */
+  tone?: "positive" | "negative";
   values: readonly ChartValue[];
 }
 

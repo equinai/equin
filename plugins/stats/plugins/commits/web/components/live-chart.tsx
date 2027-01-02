@@ -8,13 +8,18 @@ import {
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { ChartState } from "./chart-primitives";
 
-/** The chart box: its height on the stats grid, or the content's own. */
-export type LiveChartSize = "sm" | "md" | "lg" | "content";
+/**
+ * The chart box: its height on the stats grid (a recharts chart fills it), `kit`
+ * for a chart-kit chart (at least `CHART_HEIGHT`, which its legend adds to), or
+ * the content's own.
+ */
+export type LiveChartSize = "sm" | "md" | "lg" | "kit" | "content";
 
 const SIZE_CLASS: Record<Exclude<LiveChartSize, "content">, string> = {
   sm: "h-56 w-full",
   md: "h-64 w-full",
   lg: "h-72 w-full",
+  kit: "min-h-64 w-full",
 };
 
 /**

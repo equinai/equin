@@ -1,29 +1,10 @@
 import { useMemo } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { useShowEmptyDays } from "@plugins/stats/web";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { commitsCounts, commitPointsNote } from "../../shared";
 import { LiveChart } from "./live-chart";
-import {
-  axisProps,
-  fillGaps,
-  gridProps,
-  lineCursor,
-  tooltipContentStyle,
-  tooltipLabelStyle,
-  tooltipNumberFormatter,
-  yAxisFormatter,
-  numericTooltip,
-} from "./chart-primitives";
-import { ONE_SERIES } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
+import { CHART_HEIGHT, chartBuckets, fillGaps } from "./chart-primitives";
 
 interface Point {
   x: string;
@@ -39,6 +20,7 @@ export function CumulativeCommitsChart({ dedup }: { dedup?: boolean }) {
     <LiveChart
       read={read}
       subject="the commit counts"
+      size="kit"
       isEmpty={(d) => d.points.length === 0}
       emptyText="No commits yet."
       note={commitPointsNote}
@@ -49,7 +31,6 @@ export function CumulativeCommitsChart({ dedup }: { dedup?: boolean }) {
 }
 
 function CumulativeCommitsBody({ rawPoints }: { rawPoints: Point[] }) {
-  const valueLabel = "Commits";
   const { showEmptyDays } = useShowEmptyDays();
   const points = useMemo(
     () =>
@@ -57,39 +38,18 @@ function CumulativeCommitsBody({ rawPoints }: { rawPoints: Point[] }) {
     [rawPoints, showEmptyDays],
   );
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <LineChart
-        data={points}
-        margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-      >
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey="x" {...axisProps} minTickGap={32} />
-        <YAxis
-          {...axisProps}
-          allowDecimals={false}
-          width={48}
-          tickFormatter={yAxisFormatter}
-        />
-        <Tooltip
-          isAnimationActive={false}
-          contentStyle={tooltipContentStyle}
-          labelStyle={tooltipLabelStyle}
-          cursor={lineCursor}
-          formatter={numericTooltip((value) => [
-            tooltipNumberFormatter(value),
-            valueLabel,
-          ])}
-        />
-        <Line
-          type="monotone"
-          dataKey="count"
-          stroke={ONE_SERIES}
-          strokeWidth={2}
-          dot={false}
-          activeDot={{ r: 4 }}
-          isAnimationActive={false}
-        />
-      </LineChart>
-    </ResponsiveContainer>
+    <TimeChart
+      label="Commits over time"
+      kind="line"
+      buckets={chartBuckets(points.map((p) => p.x))}
+      series={[
+        {
+          key: "count",
+          label: "Commits",
+          values: points.map((p) => p.count),
+        },
+      ]}
+      height={CHART_HEIGHT}
+    />
   );
 }

@@ -39,7 +39,6 @@ The colours charts draw data in.
     - `apps/website/shell`
     - `primitives/css/ui-kit`
     - `primitives/metrics/chart-kit`
-    - `stats/scoreboard`
     - `ui/tokens/heatmap`
   - Imported by:
     - `apps/deploy/shell`

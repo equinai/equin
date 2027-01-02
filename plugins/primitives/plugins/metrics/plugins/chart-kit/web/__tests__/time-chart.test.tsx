@@ -208,8 +208,14 @@ describe("TimeChart hover and keyboard", () => {
       />,
     );
     fireEvent.pointerMove(hit(container), { clientX: 2 * BAND + 1 });
-    const opacity = [...bars(container)].map((b) => b.getAttribute("opacity"));
-    expect(opacity).toEqual(["0.55", "0.55", "1", "0.55"]);
+    const all = container.querySelector<HTMLElement>("g[opacity]")!;
+    expect(all.getAttribute("opacity")).toBe("0.55");
+    expect(bars(all)).toHaveLength(4);
+    // The hovered bucket's bar is drawn again over the dimmed ones.
+    const top = bars(container.querySelector<HTMLElement>("[data-hovered]")!);
+    expect([...top].map((b) => b.getAttribute("d"))).toEqual([
+      bars(all)[2]!.getAttribute("d"),
+    ]);
   });
 
   it("marks a gap as no value in the tooltip, never 0", () => {
@@ -383,5 +389,77 @@ describe("ChartOrTable", () => {
     expect(text).toContain("—");
     fireEvent.click(screen.getByText("Day 1"));
     expect(onPick).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("TimeChart hideable", () => {
+  const chart = (kind: "stack" | "mirror") => (
+    <TimeChart
+      label="x"
+      kind={kind}
+      buckets={buckets(4)}
+      series={[series("a", [3, 1, 2, 5]), series("b", [2, 1, 4, 1])]}
+      hideable
+    />
+  );
+
+  it("a legend click hides a series, and the rest keep their colour", () => {
+    const { container } = render(chart("stack"));
+    fireEvent.click(screen.getByRole("button", { name: "Hide A" }));
+    expect([...bars(container)].map((b) => b.getAttribute("fill"))).toEqual(
+      Array(4).fill("var(--categorical-2)"),
+    );
+
+    fireEvent.pointerMove(hit(container), { clientX: BAND * 0.5 });
+    expect(tooltip(container)!.textContent).not.toContain("A");
+
+    fireEvent.pointerLeave(hit(container));
+    fireEvent.click(screen.getByRole("button", { name: "Show A" }));
+    expect(bars(container)).toHaveLength(8);
+  });
+
+  it("a mirror draws with one or both of its series hidden", () => {
+    const { container } = render(chart("mirror"));
+    fireEvent.click(screen.getByRole("button", { name: "Hide A" }));
+    expect(bars(container)).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Hide B" }));
+    expect(bars(container)).toHaveLength(0);
+  });
+
+  it("draws one failed push among a hundred", () => {
+    const { container } = render(
+      <TimeChart
+        label="x"
+        kind="stack"
+        buckets={buckets(1)}
+        series={[series("ok", [109]), series("bad", [1])]}
+      />,
+    );
+    expect(bars(container)).toHaveLength(2);
+  });
+
+  it("names a split's only member", () => {
+    render(
+      <TimeChart
+        label="x"
+        kind="stack"
+        split
+        buckets={buckets(1)}
+        series={[series("a", [1])]}
+      />,
+    );
+    expect(screen.getByRole("list", { name: "Legend" }).textContent).toBe("A");
+  });
+
+  it("the legend is plain text by default", () => {
+    render(
+      <TimeChart
+        label="x"
+        kind="stack"
+        buckets={buckets(1)}
+        series={[series("a", [1]), series("b", [1])]}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

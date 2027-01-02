@@ -2,7 +2,7 @@
  * The SVG path of one bar centred on `x`, `w` wide, growing from the baseline
  * `yBase` to the data end `yEnd`: the data end is rounded with radius `r`, the
  * baseline end stays square. Works both ways — `yEnd < yBase` grows up,
- * `yEnd > yBase` grows down. A bar under half a pixel tall draws nothing (`""`).
+ * `yEnd > yBase` grows down. A bar under a quarter pixel tall draws nothing (`""`).
  * The radius is clamped to the bar's height and half its width, so a tiny bar
  * is a rounded sliver, never a self-intersecting path.
  */
@@ -14,7 +14,7 @@ export function barPath(
   r: number,
 ): string {
   const h = Math.abs(yBase - yEnd);
-  if (h < 0.5 || w <= 0) return "";
+  if (h < 0.25 || w <= 0) return "";
   const rr = Math.max(0, Math.min(r, h, w / 2));
   const left = x - w / 2;
   const right = x + w / 2;
@@ -30,9 +30,9 @@ export function barPath(
 
 /**
  * A bar growing from `zeroY` to `endY` that starts `gap` px off the zero line —
- * the 2px surface gap between stacked segments, the 1px lift of mirror / net
- * bars off their zero line. A value too small to clear the gap draws nothing
- * (`""`), never a bar flipped to the wrong side of the line.
+ * the surface gap between stacked segments, the 1px lift of mirror / net bars
+ * off their zero line. The gap never takes more than half the bar: a small value
+ * (one failed push among a hundred) is a thin sliver, not missing, down to half a pixel.
  */
 export function offsetBarPath(
   x: number,
@@ -42,8 +42,7 @@ export function offsetBarPath(
   gap: number,
   r: number,
 ): string {
-  const up = endY < zeroY;
-  const yBase = up ? zeroY - gap : zeroY + gap;
-  if (up ? endY >= yBase : endY <= yBase) return "";
+  const g = Math.min(gap, Math.abs(endY - zeroY) / 2);
+  const yBase = endY < zeroY ? zeroY - g : zeroY + g;
   return barPath(x, w, yBase, endY, r);
 }

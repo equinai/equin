@@ -9,7 +9,6 @@ import {
   CartesianGrid,
   ComposedChart,
   Legend,
-  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -23,6 +22,11 @@ import {
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import {
+  CATEGORICAL_SLOTS,
+  categoricalColor,
+} from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
   commitsLines,
@@ -32,7 +36,9 @@ import {
 } from "../../shared";
 import { LiveChart } from "./live-chart";
 import {
+  CHART_HEIGHT,
   axisProps,
+  chartBuckets,
   barCursor,
   fillGaps,
   gridProps,
@@ -45,57 +51,9 @@ import {
 } from "./chart-primitives";
 import { ExcludedPathToggles } from "./excluded-path-toggles";
 
-const ADDED_COLOR = "var(--chart-added, #16a34a)";
-const REMOVED_COLOR = "var(--chart-removed, #dc2626)";
-const NET_COLOR = "var(--chart-net, #2563eb)";
-
-const EXT_PALETTE = [
-  "#6366f1",
-  "#f59e0b",
-  "#10b981",
-  "#ef4444",
-  "#3b82f6",
-  "#8b5cf6",
-  "#f97316",
-  "#14b8a6",
-  "#ec4899",
-  "#84cc16",
-];
-const MAX_EXT = EXT_PALETTE.length;
+/** The named file types; the rest is "other", on the palette's last slot. */
+const MAX_EXT = CATEGORICAL_SLOTS - 1;
 const OTHER_KEY = "other";
-const OTHER_COLOR = "#94a3b8";
-
-type SeriesKey = "added" | "removed" | "net";
-
-function useToggleable() {
-  const [hidden, setHidden] = useState<Record<SeriesKey, boolean>>({
-    added: false,
-    removed: false,
-    net: false,
-  });
-  const onLegendClick = (e: any) => {
-    const k = e?.dataKey as SeriesKey | undefined;
-    if (k === "added" || k === "removed" || k === "net") {
-      setHidden((h) => ({ ...h, [k]: !h[k] }));
-    }
-  };
-  const legendFormatter = (value: string, entry: any) => {
-    const k = entry?.dataKey as SeriesKey | undefined;
-    const isHidden = k ? hidden[k] : false;
-    return (
-      <span
-        style={{
-          color: isHidden ? "var(--muted-foreground)" : "var(--foreground)",
-          textDecoration: isHidden ? "line-through" : "none",
-          cursor: "pointer",
-        }}
-      >
-        {value}
-      </span>
-    );
-  };
-  return { hidden, onLegendClick, legendFormatter };
-}
 
 interface LinesPoint {
   x: string;
@@ -112,6 +70,7 @@ export function CumulativeLinesChart({ dedup }: { dedup?: boolean }) {
     <LiveChart
       read={read}
       subject="the lines changed"
+      size="kit"
       isEmpty={(d) => d.points.length === 0}
       emptyText="No commits yet."
       note={commitPointsNote}
@@ -123,85 +82,39 @@ export function CumulativeLinesChart({ dedup }: { dedup?: boolean }) {
 
 function CumulativeLinesBody({ rawPoints }: { rawPoints: LinesPoint[] }) {
   const { showEmptyDays } = useShowEmptyDays();
-  const { hidden, onLegendClick, legendFormatter } = useToggleable();
-  const points = useMemo(() => {
-    const filled = showEmptyDays
-      ? fillGaps(rawPoints, "x", "day", "carry")
-      : rawPoints;
-    return filled.map((p) => ({
-      x: p.x,
-      added: p.added,
-      removed: -p.removed,
-      net: p.added - p.removed,
-    }));
-  }, [rawPoints, showEmptyDays]);
+  const points = useMemo(
+    () =>
+      showEmptyDays ? fillGaps(rawPoints, "x", "day", "carry") : rawPoints,
+    [rawPoints, showEmptyDays],
+  );
   return (
-    <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={points}
-            margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-          >
-            <CartesianGrid {...gridProps} />
-        <XAxis dataKey="x" {...axisProps} minTickGap={32} />
-            <YAxis
-              {...axisProps}
-              allowDecimals={false}
-              width={48}
-              tickFormatter={yAxisFormatter}
-            />
-            <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1} />
-            <Tooltip
-              isAnimationActive={false}
-              contentStyle={tooltipContentStyle}
-              labelStyle={tooltipLabelStyle}
-              cursor={lineCursor}
-          formatter={numericTooltip((value, name) => [
-                tooltipNumberFormatter(Math.abs(value)),
-                name,
-          ])}
-            />
-            <Legend
-              wrapperStyle={{ fontSize: 12 }}
-              onClick={onLegendClick}
-              formatter={legendFormatter}
-            />
-            <Area
-              type="monotone"
-              dataKey="added"
-              name="Added"
-              stroke={ADDED_COLOR}
-              fill={ADDED_COLOR}
-              fillOpacity={0.2}
-              strokeWidth={2}
-              activeDot={{ r: 4 }}
-              isAnimationActive={false}
-              hide={hidden.added}
-            />
-            <Area
-              type="monotone"
-              dataKey="removed"
-              name="Removed"
-              stroke={REMOVED_COLOR}
-              fill={REMOVED_COLOR}
-              fillOpacity={0.2}
-              strokeWidth={2}
-              activeDot={{ r: 4 }}
-              isAnimationActive={false}
-              hide={hidden.removed}
-            />
-            <Line
-              type="monotone"
-              dataKey="net"
-              name="Net"
-              stroke={NET_COLOR}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4 }}
-              isAnimationActive={false}
-              hide={hidden.net}
-            />
-          </ComposedChart>
-    </ResponsiveContainer>
+    <TimeChart
+      label="Lines added, removed and net, over time"
+      kind="area"
+      unit="lines"
+      buckets={chartBuckets(points.map((p) => p.x))}
+      series={[
+        {
+          key: "net",
+          label: "Net",
+          values: points.map((p) => p.added - p.removed),
+        },
+        {
+          key: "added",
+          label: "Added",
+          tone: "positive",
+          values: points.map((p) => p.added),
+        },
+        {
+          key: "removed",
+          label: "Removed",
+          tone: "negative",
+          values: points.map((p) => -p.removed),
+        },
+      ]}
+      height={CHART_HEIGHT}
+      hideable
+    />
   );
 }
 
@@ -228,6 +141,7 @@ export function LinesRateChart({
     <LiveChart
       read={read}
       subject="the lines changed"
+      size="kit"
       isEmpty={(d) => d.points.length === 0}
       emptyText="No commits yet."
       note={commitPointsNote}
@@ -245,70 +159,46 @@ function LinesRateBody({
   bucket: CommitBucket;
 }) {
   const { showEmptyDays } = useShowEmptyDays();
-  const { hidden, onLegendClick, legendFormatter } = useToggleable();
-  const points = useMemo(() => {
-    const filled = showEmptyDays ? fillGaps(rawPoints, "x", bucket) : rawPoints;
-    return filled.map((p) => ({ ...p, removed: -p.removed }));
-  }, [rawPoints, showEmptyDays, bucket]);
-
+  const points = useMemo(
+    () => (showEmptyDays ? fillGaps(rawPoints, "x", bucket) : rawPoints),
+    [rawPoints, showEmptyDays, bucket],
+  );
   return (
-    <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={points}
-            margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-            stackOffset="sign"
-          >
-            <CartesianGrid {...gridProps} />
-        <XAxis dataKey="x" {...axisProps} minTickGap={32} />
-            <YAxis
-              {...axisProps}
-              allowDecimals={false}
-              width={48}
-              tickFormatter={yAxisFormatter}
-            />
-            <Tooltip
-              isAnimationActive={false}
-              contentStyle={tooltipContentStyle}
-              labelStyle={tooltipLabelStyle}
-              cursor={barCursor}
-          formatter={numericTooltip((value, name) => [
-                tooltipNumberFormatter(Math.abs(value)),
-                name,
-          ])}
-            />
-            <Legend
-              wrapperStyle={{ fontSize: 12 }}
-              onClick={onLegendClick}
-              formatter={legendFormatter}
-            />
-            <Bar
-              dataKey="added"
-              name="Added"
-              stackId="lines"
-              fill={ADDED_COLOR}
-              isAnimationActive={false}
-              hide={hidden.added}
-            />
-            <Bar
-              dataKey="removed"
-              name="Removed"
-              stackId="lines"
-              fill={REMOVED_COLOR}
-              isAnimationActive={false}
-              hide={hidden.removed}
-            />
-          </BarChart>
-    </ResponsiveContainer>
+    <TimeChart
+      label={`Lines added and removed per ${bucket}`}
+      kind="mirror"
+      unit="lines"
+      buckets={chartBuckets(points.map((p) => p.x))}
+      series={[
+        {
+          key: "added",
+          label: "Added",
+          tone: "positive",
+          values: points.map((p) => p.added),
+        },
+        {
+          key: "removed",
+          label: "Removed",
+          tone: "negative",
+          values: points.map((p) => p.removed),
+        },
+      ]}
+      height={CHART_HEIGHT}
+      hideable
+    />
   );
 }
 
 // --- Breakdown by extension ---
+// Still recharts: a type's net can be negative, and the kit stacks only values
+// ≥ 0 (and cannot stack areas).
 
 interface ByExtPoint {
   x: string;
   byExt: Record<string, { added: number; removed: number }>;
 }
 
+/** The types with the most changed lines over `points` (each its own total), most first. */
 function topExtensions(points: ByExtPoint[]): string[] {
   const totals = new Map<string, number>();
   for (const p of points) {
@@ -343,12 +233,10 @@ function flattenByExt(
   });
 }
 
-function extColor(ext: string): string {
-  if (ext === OTHER_KEY) return OTHER_COLOR;
-  let hash = 0;
-  for (let i = 0; i < ext.length; i++)
-    hash = (hash * 31 + ext.charCodeAt(i)) >>> 0;
-  return EXT_PALETTE[hash % EXT_PALETTE.length] ?? OTHER_COLOR;
+/** A type's colour: its rank among the named ones, or the last slot for the rest. */
+function extColor(ext: string, exts: readonly string[]): string {
+  const rank = exts.indexOf(ext);
+  return categoricalColor(rank === -1 ? CATEGORICAL_SLOTS - 1 : rank);
 }
 
 export function CumulativeLinesBreakdownChart({ dedup }: { dedup?: boolean }) {
@@ -371,7 +259,9 @@ export function CumulativeLinesBreakdownChart({ dedup }: { dedup?: boolean }) {
 
 function CumulativeLinesBreakdownBody({ points }: { points: ByExtPoint[] }) {
   const { showEmptyDays } = useShowEmptyDays();
-  const exts = useMemo(() => topExtensions(points), [points]);
+  // Running totals: the last point alone holds each type's total, so the types
+  // rank, and are coloured, as on the per-period chart.
+  const exts = useMemo(() => topExtensions(points.slice(-1)), [points]);
   const rawFlat = useMemo(() => flattenByExt(points, exts), [points, exts]);
   const flatPoints = useMemo(
     () => (showEmptyDays ? fillGaps(rawFlat, "x", "day", "carry") : rawFlat),
@@ -419,8 +309,8 @@ function CumulativeLinesBreakdownBody({ points }: { points: ByExtPoint[] }) {
                 dataKey={ext}
                 name={ext}
                 stackId="ext"
-                stroke={extColor(ext)}
-                fill={extColor(ext)}
+            stroke={extColor(ext, exts)}
+            fill={extColor(ext, exts)}
                 fillOpacity={0.7}
                 strokeWidth={1}
                 dot={false}
@@ -508,7 +398,7 @@ function LinesRateBreakdownBody({
                 dataKey={ext}
                 name={ext}
                 stackId="ext"
-                fill={extColor(ext)}
+            fill={extColor(ext, exts)}
                 isAnimationActive={false}
               />
             ))}

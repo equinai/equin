@@ -35,6 +35,13 @@ describe("niceTicks", () => {
     expect(niceTicks(0, 0)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 
+  it("keeps the ticks of a count whole", () => {
+    expect(niceTicks(0, 1, 4, true)).toEqual([0, 1]);
+    expect(niceTicks(0, 3, 4, true)).toEqual([0, 1, 2, 3]);
+    expect(niceTicks(0, 10, 4, true)).toEqual([0, 5, 10]);
+    expect(niceTicks(0, 100, 4, true)).toEqual([0, 25, 50, 75, 100]);
+  });
+
   it("has no float drift", () => {
     for (const t of niceTicks(0, 0.3, 3))
       expect(String(t).length).toBeLessThan(6);

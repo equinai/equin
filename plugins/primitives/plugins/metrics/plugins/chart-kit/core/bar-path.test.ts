@@ -26,8 +26,8 @@ describe("barPath", () => {
     );
   });
 
-  it("draws nothing under half a pixel or at zero width", () => {
-    expect(barPath(50, 20, 100, 99.7, 4)).toBe("");
+  it("draws nothing under a quarter pixel or at zero width", () => {
+    expect(barPath(50, 20, 100, 99.8, 4)).toBe("");
     expect(barPath(50, 0, 100, 40, 4)).toBe("");
   });
 });
@@ -42,8 +42,13 @@ describe("offsetBarPath", () => {
     );
   });
 
-  it("draws nothing for a value that cannot clear the gap", () => {
-    expect(offsetBarPath(50, 20, 100, 99.5, 2, 4)).toBe("");
-    expect(offsetBarPath(50, 20, 100, 100.5, 2, 4)).toBe("");
+  it("gives a bar too small for the gap half its height, on its own side", () => {
+    expect(offsetBarPath(50, 20, 100, 98.5, 2, 4)).toBe(
+      barPath(50, 20, 99.25, 98.5, 4),
+    );
+    expect(offsetBarPath(50, 20, 100, 101.5, 2, 4)).toBe(
+      barPath(50, 20, 100.75, 101.5, 4),
+    );
+    expect(offsetBarPath(50, 20, 100, 100, 2, 4)).toBe("");
   });
 });

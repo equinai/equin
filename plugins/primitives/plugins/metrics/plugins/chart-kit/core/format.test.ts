@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { NO_VALUE, formatAxis, formatSigned, formatValue } from "./format";
+import {
+  formatExact,
+  NO_VALUE,
+  formatAxis,
+  formatSigned,
+  formatValue,
+} from "./format";
 
 describe("formatValue", () => {
   it("count / lines: grouped below 10k, compact above", () => {
@@ -34,6 +40,16 @@ describe("formatValue", () => {
   it("null reads as no value, never 0", () => {
     expect(formatValue("count", null)).toBe(NO_VALUE);
     expect(formatSigned("usd", null)).toBe(NO_VALUE);
+  });
+});
+
+describe("formatExact", () => {
+  it("never compacts a count or dollars", () => {
+    expect(formatExact("count", 1_234_567)).toBe("1,234,567");
+    expect(formatExact("lines", -12_900)).toBe("−12,900");
+    expect(formatExact("usd", 95_912.34)).toBe("$95,912.34");
+    expect(formatExact("seconds", 90)).toBe("1.5m");
+    expect(formatExact("count", null)).toBe("—");
   });
 });
 

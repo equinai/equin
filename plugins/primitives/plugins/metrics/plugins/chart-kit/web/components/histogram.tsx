@@ -3,7 +3,7 @@ import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-
 import {
   ONE_SERIES,
   formatAxis,
-  formatValue,
+  formatExact,
   linearScale,
   niceTicks,
   offsetBarPath,
@@ -68,7 +68,7 @@ export function Histogram({
 
   if (n === 0) return <ChartState state="empty" height={height} />;
 
-  const ticks = niceTicks(0, Math.max(...bins.map((b) => b.count)), 3);
+  const ticks = niceTicks(0, Math.max(...bins.map((b) => b.count)), 3, true);
   const Y = linearScale(
     [0, ticks[ticks.length - 1]!],
     [MARGIN.t + ih, MARGIN.t],
@@ -86,7 +86,7 @@ export function Histogram({
         key: "count",
         shape: "rect",
         color: ONE_SERIES,
-        value: formatValue("count", b.count),
+        value: formatExact("count", b.count),
         label: countLabel,
       },
       ...(b.extra ?? []).map((e, k) => ({

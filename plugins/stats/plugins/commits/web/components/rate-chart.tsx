@@ -1,16 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { useShowEmptyDays } from "@plugins/stats/web";
+import { TimeChart } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
   commitsCounts,
@@ -18,18 +10,7 @@ import {
   commitPointsNote,
 } from "../../shared";
 import { LiveChart } from "./live-chart";
-import {
-  axisProps,
-  barCursor,
-  fillGaps,
-  gridProps,
-  tooltipContentStyle,
-  tooltipLabelStyle,
-  tooltipNumberFormatter,
-  yAxisFormatter,
-  numericTooltip,
-} from "./chart-primitives";
-import { ONE_SERIES } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
+import { CHART_HEIGHT, chartBuckets, fillGaps } from "./chart-primitives";
 
 const BUCKETS: { id: CommitBucket; label: string }[] = [
   { id: "hour", label: "Hour" },
@@ -55,6 +36,7 @@ export function CommitsRateChart({ dedup }: { dedup?: boolean }) {
       <LiveChart
         read={read}
         subject="the commit counts"
+        size="kit"
         isEmpty={(d) => d.points.length === 0}
         emptyText="No commits yet."
         note={commitPointsNote}
@@ -73,43 +55,24 @@ function CommitsRateBody({
   rawPoints: Point[];
   bucket: CommitBucket;
 }) {
-  const valueLabel = "Commits";
   const { showEmptyDays } = useShowEmptyDays();
   const points = useMemo(
     () => (showEmptyDays ? fillGaps(rawPoints, "x", bucket) : rawPoints),
     [rawPoints, showEmptyDays, bucket],
   );
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart
-        data={points}
-        margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-      >
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey="x" {...axisProps} minTickGap={32} />
-        <YAxis
-          {...axisProps}
-          allowDecimals={false}
-          width={48}
-          tickFormatter={yAxisFormatter}
-        />
-        <Tooltip
-          isAnimationActive={false}
-          contentStyle={tooltipContentStyle}
-          labelStyle={tooltipLabelStyle}
-          cursor={barCursor}
-          formatter={numericTooltip((value) => [
-            tooltipNumberFormatter(value),
-            valueLabel,
-          ])}
-        />
-        <Bar
-          dataKey="count"
-          fill={ONE_SERIES}
-          radius={[2, 2, 0, 0]}
-          isAnimationActive={false}
-        />
-      </BarChart>
-    </ResponsiveContainer>
+    <TimeChart
+      label={`Commits per ${bucket}`}
+      kind="stack"
+      buckets={chartBuckets(points.map((p) => p.x))}
+      series={[
+        {
+          key: "count",
+          label: "Commits",
+          values: points.map((p) => p.count),
+        },
+      ]}
+      height={CHART_HEIGHT}
+    />
   );
 }

@@ -26,6 +26,10 @@ import {
   tooltipContentStyle,
   tooltipLabelStyle,
 } from "@plugins/stats/plugins/commits/web";
+import {
+  ONE_SERIES,
+  categoricalColor,
+} from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
 import { METRIC_LABELS } from "@plugins/debug/plugins/latency-ledger/core";
 import {
   FIX_LEVELS,
@@ -44,6 +48,8 @@ import {
   type ScoreboardSeries,
 } from "../../core";
 
+// Still recharts: the kit has no log scale and no second y axis.
+
 // Whose samples each line is. A person's tabs are the answer; automated tabs
 // (the agent browser, e2e runs) are shown beside them, never mixed in; "every
 // tab" is both together — the only record before the split (2026-11-19), kept
@@ -52,10 +58,14 @@ const AUDIENCE: Record<
   ScoreboardSeries["audience"],
   { label: string; color: string; dash?: string }
 > = {
-  real: { label: "Your tabs", color: "var(--chart-1)" },
-  automated: { label: "Automated tabs", color: "var(--chart-3)", dash: "4 3" },
-  all: { label: "Every tab", color: "var(--chart-2)", dash: "1 3" },
-  server: { label: "Server", color: "var(--chart-1)" },
+  real: { label: "Your tabs", color: categoricalColor(0) },
+  automated: {
+    label: "Automated tabs",
+    color: categoricalColor(1),
+    dash: "4 3",
+  },
+  all: { label: "Every tab", color: categoricalColor(2), dash: "1 3" },
+  server: { label: "Server", color: ONE_SERIES },
 };
 
 function formatMs(ms: number | null | undefined): string {
@@ -319,14 +329,14 @@ function Pressure({ sb }: { sb: Scoreboard }) {
               yAxisId="min"
               dataKey="pressure"
               name="Pressure minutes"
-              fill="var(--chart-4)"
+              fill={categoricalColor(0)}
               isAnimationActive={false}
             />
             <Line
               yAxisId="n"
               dataKey="restarts"
               name="Restarts"
-              stroke="var(--chart-1)"
+              stroke={categoricalColor(1)}
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}
