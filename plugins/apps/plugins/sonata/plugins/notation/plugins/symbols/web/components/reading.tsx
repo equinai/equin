@@ -9,7 +9,7 @@ import {
 } from "@plugins/apps/plugins/sonata/plugins/notation/web";
 import { explain } from "../internal/explain";
 import { markAt } from "../internal/mark-at";
-import { ExplanationTip } from "./tip";
+import { ExplanationTip } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/web";
 
 /** A mark wider than this has its words at the pointer, not at its middle. */
 const WIDE = 1200;

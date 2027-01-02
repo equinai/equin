@@ -22,7 +22,7 @@
     },
     {
       "scene": "playing",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "playing",
@@ -40,11 +40,11 @@
     },
     {
       "scene": "falling",
-      "click": "[data-sheet-aid=\"falling-notes\"]"
+      "click": "[data-display-switch=\"falling-notes\"]"
     },
     {
       "scene": "falling",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "falling",
@@ -67,7 +67,7 @@
     },
     {
       "scene": "pages",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "pages",
@@ -94,23 +94,23 @@
     },
     {
       "scene": "page-turn",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "page-turn",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "page-turn",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "page-turn",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "page-turn",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "page-turn",
@@ -132,7 +132,7 @@
     },
     {
       "scene": "side-piano",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "side-piano",
@@ -150,31 +150,31 @@
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"eyes-ahead\"]"
+      "click": "[data-display-switch=\"eyes-ahead\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "eyes-ahead",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "eyes-ahead",
@@ -197,31 +197,31 @@
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"eyes-ahead\"]"
+      "click": "[data-display-switch=\"eyes-ahead\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "eyes-ahead-card",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "eyes-ahead-card",
@@ -249,23 +249,23 @@
     },
     {
       "scene": "black-keys",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "black-keys",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "black-keys",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "black-keys",
-      "click": "[data-sheet-aid=\"black-keys\"]"
+      "click": "[data-display-switch=\"black-keys\"]"
     },
     {
       "scene": "black-keys",
-      "click": "[data-sheet-aid=\"signature-tint\"]"
+      "click": "[data-display-switch=\"signature-tint\"]"
     },
     {
       "scene": "hover-note",
@@ -278,15 +278,15 @@
     },
     {
       "scene": "hover-note",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "hover-note",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "hover-note",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "hover-note",
@@ -304,15 +304,15 @@
     },
     {
       "scene": "hover-line",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "hover-line",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "hover-line",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "hover-line",
@@ -330,15 +330,15 @@
     },
     {
       "scene": "hover-chord",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "hover-chord",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "hover-chord",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "hover-chord",
@@ -356,15 +356,15 @@
     },
     {
       "scene": "hover-key",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "hover-key",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "hover-key",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "hover-key",
@@ -382,35 +382,35 @@
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "sampler",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "campanella",
@@ -423,35 +423,35 @@
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "campanella",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "plain",
@@ -464,35 +464,35 @@
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"keyboard\"]"
+      "click": "[data-display-switch=\"keyboard\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"band\"]"
+      "click": "[data-display-switch=\"band\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"follow\"]"
+      "click": "[data-display-switch=\"follow\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"side-piano\"]"
+      "click": "[data-display-switch=\"side-piano\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"explain-symbols\"]"
+      "click": "[data-display-switch=\"explain-symbols\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"hover-name\"]"
+      "click": "[data-display-switch=\"hover-name\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"hover-together\"]"
+      "click": "[data-display-switch=\"hover-together\"]"
     },
     {
       "scene": "plain",
-      "click": "[data-sheet-aid=\"hover-signature\"]"
+      "click": "[data-display-switch=\"hover-signature\"]"
     },
     {
       "scene": "plain",

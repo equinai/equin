@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   accidentalGlyph,
   buildActiveNoteIndex,
-  effectiveKeyAt,
   isAccidental,
   makeKeySpeller,
   type KeySpeller,
@@ -17,6 +16,7 @@ import {
   useSonataKeySkin,
 } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/keyboard/web";
 import {
+  useCurrentKey,
   useCursorSelector,
   useSession,
 } from "@plugins/apps/plugins/sonata/plugins/session/web";
@@ -114,7 +114,7 @@ function keyLabel(
  * The keyboard in the roll's pitch-axis gutter. Draws `projection.pitchPlane` —
  * the very pads the falling notes were laid on — through the shared keyboard
  * primitive, so each note column lands exactly on its key and this component
- * derives no range and lays out nothing. Key labels follow the score's key signature (`score.meta.key`) —
+ * derives no range and lays out nothing. Key labels follow the key in force at the playhead —
  * configurable via the plugin's `labelScope` — and keys sounding at the playback
  * cursor light up in their per-track color, connecting the falling notes to the
  * keys they land on.
@@ -127,10 +127,9 @@ export function PianoKeyboard({ projection }: { projection: Projection }) {
   const { score } = useSession();
   const { labelScope } = useConfig(pianoKeyboardConfig);
 
-  const speller = useMemo(
-    () => makeKeySpeller(effectiveKeyAt(score, 0)),
-    [score],
-  );
+  // The names follow the key at the playhead, as a change of key renames them.
+  const key = useCurrentKey();
+  const speller = useMemo(() => makeKeySpeller(key), [key]);
 
   // Per-track view-state, shared with the falling notes (color + hidden) and the
   // audio engine (muted). Memo-stable across frames, so reading it inside the

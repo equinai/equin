@@ -147,32 +147,6 @@
     width 0.13s ease-out;
 }
 
-.sonata-sheet-aid-picture {
-  flex: none;
-  overflow: hidden;
-  width: 42px;
-  height: 32px;
-  border-radius: 7px;
-  background: #fff;
-  color: #0d0c0f;
-  opacity: 0.5;
-  filter: saturate(0.3);
-  transition:
-    opacity 0.2s,
-    filter 0.2s;
-}
-.sonata-sheet-aid-picture[data-on] {
-  opacity: 1;
-  filter: none;
-}
-/* As tall as the picture beside it. */
-.sonata-sheet-aid-name {
-  min-height: 32px;
-}
-.sonata-sheet-aids[data-off] {
-  opacity: 0.4;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sonata-sheet-page[data-turning],
   .sonata-sheet-fold[data-turning],

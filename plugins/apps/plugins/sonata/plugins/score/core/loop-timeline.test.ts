@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { emptyScore } from "./helpers";
+import { keyFinder } from "./key-context";
 import { buildTempoIndex } from "./tempo-index";
 import { songPosition } from "./loop-cycle";
 import { startTimeline } from "./timeline";
@@ -184,5 +185,30 @@ describe("songAxis", () => {
     expect(axis.score).toBe(song);
     expect(axis.timeline.loop).toBeNull();
     expect(axis.timeline.axisBeat({ beat: 9, rest: 2, repeat: true })).toBe(9);
+  });
+});
+
+describe("the key in an unrolled loop", () => {
+  it("is A's again at the head of every copy", () => {
+    const keyed: Score = {
+      ...song,
+      meta: { ...song.meta, key: { tonic: "Eb", mode: "major" } },
+      annotations: [
+        {
+          type: "key",
+          start: 12,
+          end: 24,
+          source: "authored",
+          data: { tonic: "C", mode: "minor" },
+        },
+      ],
+    };
+    const { score, timeline } = unrollLoop(keyed, cycle);
+    const keyAt = keyFinder(score);
+    expect(keyAt(8)?.tonic).toBe("Eb");
+    for (const shift of timeline.loop!.shifts) {
+      expect(keyAt(8 + shift)?.tonic).toBe("Eb");
+      expect(keyAt(12 + shift)?.tonic).toBe("C");
+    }
   });
 });

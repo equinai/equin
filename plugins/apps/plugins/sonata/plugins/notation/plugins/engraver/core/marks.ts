@@ -81,8 +81,11 @@ export interface SheetMark {
   readonly lines: readonly (readonly number[])[];
 }
 
+/** Where a mark's ink is: all that finding it by a point takes. */
+export type MarkInk = Pick<SheetMark, "boxes" | "lines">;
+
 /** Everything `mark` covers. */
-export function markBounds(mark: SheetMark): MarkBox {
+export function markBounds(mark: MarkInk): MarkBox {
   const xs = mark.boxes.flatMap((b) => [b.x0, b.x1]);
   const ys = mark.boxes.flatMap((b) => [b.y0, b.y1]);
   for (const line of mark.lines)
@@ -95,9 +98,9 @@ export function markBounds(mark: SheetMark): MarkBox {
   };
 }
 
-/** How far a point is from the ink of `mark`, in sheet units; 0 on it. */
+/** How far a point is from the ink of `mark`, in its own units; 0 on it. */
 export function markDistance(
-  mark: SheetMark,
+  mark: MarkInk,
   x: number,
   y: number,
 ): { box: number; line: number } {

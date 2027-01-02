@@ -46,6 +46,12 @@ import {
   LaneInsetsProvider,
   Sonata,
 } from "@plugins/apps/plugins/sonata/plugins/shell/web";
+import {
+  RollCorner,
+  RollMarks,
+  RollSignLayer,
+  SignExplainer,
+} from "@plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/web";
 import { useInertialDrag } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/inertial-drag/web";
 import {
   asPitchLayoutId,
@@ -502,11 +508,13 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
   // --- Imperative cursor path. The playhead advances ~60fps via the cursor
   // store; routing it through React would re-render this whole display every
   // frame. Instead a single subscription pushes the cursor straight to the Pixi
-  // scene (`setScroll`) and the DOM scroll layer's `transform`, reading the
-  // latest geometry from refs — so a frame is two imperative writes and ZERO
+  // scene (`setScroll`) and the DOM scroll layers' `transform`, reading the
+  // latest geometry from refs — so a frame is three imperative writes and ZERO
   // React renders. This component re-renders only on real input changes (score,
   // lane size, tempo, track view).
   const scrollLayerRef = useRef<HTMLDivElement | null>(null);
+  /** The same scroll, for what is drawn behind the notes. */
+  const underLayerRef = useRef<HTMLDivElement | null>(null);
   // The canvas's scroll: pushed here, applied to the scene by the canvas only
   // while its scene lives.
   const [scrollFeed] = useState(createScrollFeed);
@@ -537,14 +545,13 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
       // root, so overlays and canvas notes stay glued. `PX_PER_SECOND * ts *
       // spread` mirrors the geometry's effective pixels-per-second, so a slower
       // tempo scrolls slower and a higher zoom spreads the overlays in lockstep.
-      const el = scrollLayerRef.current;
-      if (el) {
-        const offset =
-          laneSizeRef.current.height +
-          tempo.beatToSeconds(beat) * PX_PER_SECOND * ts * spreadRef.current;
-        // Snapped exactly as the scene snaps its scroll root, so the two stay glued.
-        el.style.transform = `translateY(${snapToDevicePixel(offset, window.devicePixelRatio)}px)`;
-      }
+      const offset =
+        laneSizeRef.current.height +
+        tempo.beatToSeconds(beat) * PX_PER_SECOND * ts * spreadRef.current;
+      // Snapped exactly as the scene snaps its scroll root, so they stay glued.
+      const transform = `translateY(${snapToDevicePixel(offset, window.devicePixelRatio)}px)`;
+      for (const el of [underLayerRef.current, scrollLayerRef.current])
+        if (el) el.style.transform = transform;
     },
     [scrollFeed],
   );
@@ -651,10 +658,13 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
       <ProjectionProvider projection={projection}>
         <OverlayHost score={axisScore} />
         <TransportOverlayHost />
+        <RollSignLayer layer="over" />
       </ProjectionProvider>
     ),
     [projection, axisScore],
   );
+
+  const underContent = useMemo(() => <RollSignLayer layer="under" />, []);
 
   return (
     <Stack gap="none" className="h-full w-full bg-background">
@@ -688,139 +698,158 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
             the screen-anchored edge indicator (TransportEdgeHost) bucket a
             boundary sitting under the HUD as "top" and clear the cluster. */}
         <LaneInsetsProvider insets={{ top: topInset }}>
-          {/* The GPU note lane: grid, falling notes, and labels — under every
-              DOM layer (transparent canvas; the lane bg shows through). */}
-          <PianoRollCanvas
-            key={canvasNonce}
-            width={lane.width}
-            notesWidth={notesWidth}
-            height={lane.height}
-            visuals={visuals}
-            bars={barMarkers}
-            pitchLines={plane.guides}
-            scoreNotes={axisScore.notes}
-            showLabels={showNoteNames}
-            tempoScale={tempoScale}
-            spread={spread}
-            look={look}
-            gridStyle={gridStyleOf(gridContrast)}
-            scroll={scrollFeed}
-            onReadyChange={setCanvasReady}
-            onContextLost={handleContextLost}
-            onGpuUnavailable={handleGpuUnavailable}
+          <RollMarks
+            score={axisScore}
+            projection={projection}
+            ink={lookStyle.laneInk}
+            ground={lookStyle.laneBg}
           >
-            {/* Headless FX wiring — every PianoRollFx contribution, config-gated
+            {/* The marks of the sheet that lie behind the notes: under the
+              transparent canvas, scrolled with it. */}
+            <Placed x={{ start: 0, end: cover.right }} y="fill" decorative>
+              <ScrollLayer ref={underLayerRef}>{underContent}</ScrollLayer>
+            </Placed>
+
+            {/* The GPU note lane: grid, falling notes, and labels — under every
+              DOM layer (transparent canvas; the lane bg shows through). */}
+            <PianoRollCanvas
+              key={canvasNonce}
+              width={lane.width}
+              notesWidth={notesWidth}
+              height={lane.height}
+              visuals={visuals}
+              bars={barMarkers}
+              pitchLines={plane.guides}
+              scoreNotes={axisScore.notes}
+              showLabels={showNoteNames}
+              tempoScale={tempoScale}
+              spread={spread}
+              look={look}
+              gridStyle={gridStyleOf(gridContrast)}
+              scroll={scrollFeed}
+              onReadyChange={setCanvasReady}
+              onContextLost={handleContextLost}
+              onGpuUnavailable={handleGpuUnavailable}
+            >
+              {/* Headless FX wiring — every PianoRollFx contribution, config-gated
                 and error-isolated. Renders no DOM; effects paint into the
                 scene's fx layers via the context. */}
-            {renderFx}
-          </PianoRollCanvas>
+              {renderFx}
+            </PianoRollCanvas>
 
-          {/* Every DOM layer keeps to the notes' part of the lane: the
+            {/* Every DOM layer keeps to the notes' part of the lane: the
               overlays, the landing line, the edge chips, the HUD and the
               lane's messages stay clear of the host's chrome. */}
-          <Placed x={{ start: 0, end: cover.right }} y="fill">
-            <ScrollLayer ref={scrollLayerRef}>{content}</ScrollLayer>
+            <Placed x={{ start: 0, end: cover.right }} y="fill">
+              <ScrollLayer ref={scrollLayerRef}>{content}</ScrollLayer>
 
-            {/* Playback now-line: where falling notes land on the keyboard. Screen-
+              {/* Playback now-line: where falling notes land on the keyboard. Screen-
                 anchored, so it sits OUTSIDE the scroll layer (and above it). */}
-            <Placed
-              decorative
-              layer="raised"
-              x={{ start: 0, size: notesWidth }}
-              y={{ start: lane.height, size: 2 }}
-              // The look's landing line: its colour, at its strength.
-              style={{
-                backgroundColor: lookStyle.nowLine.colorExpr,
-                opacity: lookStyle.nowLine.alpha,
-              }}
-            />
+              <Placed
+                decorative
+                layer="raised"
+                x={{ start: 0, size: notesWidth }}
+                y={{ start: lane.height, size: 2 }}
+                // The look's landing line: its colour, at its strength.
+                style={{
+                  backgroundColor: lookStyle.nowLine.colorExpr,
+                  opacity: lookStyle.nowLine.alpha,
+                }}
+              />
 
-            {/* Screen-anchored transport-edge indicators (the off-screen A–B loop
+              {/* Screen-anchored transport-edge indicators (the off-screen A–B loop
                 boundary arrow chips). Sits OUTSIDE the scroll layer so it stays
                 pinned to the lane edges; takes the projection as a prop. */}
-            <TransportEdgeHost projection={projection} />
+              <TransportEdgeHost projection={projection} />
 
-            {/* HUD: screen-anchored heads-up chips (current key, …) pinned to the
+              {/* HUD: screen-anchored heads-up chips (current key, …) pinned to the
                 lane's top-right corner — above the scroll layer and now-line, clear
                 of the chord overlay that hugs the left edge. Contributors read the
                 session cursor via useSession(); collection-consumer clean (renders the
                 generic Sonata.Hud slot, never naming a contributor). The ref feeds
                 `topInset` so an edge chip tucks just below this cluster. */}
-            <Pin
-              to="top-right"
-              offset="sm"
-              layer="float"
-              decorative
-              ref={hudSizeRef}
-            >
-              <Stack gap="xs" align="end">
-                <Sonata.Hud.Render>
-                  {(h) => <h.component key={h.id} />}
-                </Sonata.Hud.Render>
-              </Stack>
-            </Pin>
+              <Pin
+                to="top-right"
+                offset="sm"
+                layer="float"
+                decorative
+                ref={hudSizeRef}
+              >
+                <Stack gap="xs" align="end">
+                  <Sonata.Hud.Render>
+                    {(h) => <h.component key={h.id} />}
+                  </Sonata.Hud.Render>
+                </Stack>
+              </Pin>
 
-            {/* No GPU: nothing can draw the notes, so say so plainly (it takes
+              {/* What the sheet's marks keep standing, under the host's bars. */}
+              <RollCorner top={cover.top} />
+
+              {/* The name of the sign pointed at, over everything of the lane. */}
+              <SignExplainer lane={laneEl} moving={phase !== "idle"} />
+
+              {/* No GPU: nothing can draw the notes, so say so plainly (it takes
                 the empty-score slot — one centred message at most). */}
-            {gpuUnavailable ? (
-              <Layer decorative>
-                <Center className="h-full w-full">
-                  <Stack
-                    gap="xs"
-                    align="center"
-                    className="max-w-md text-center"
-                  >
-                    <Text as="span" variant="body">
-                      Can't draw notes: the browser has no GPU available.
-                    </Text>
+              {gpuUnavailable ? (
+                <Layer decorative>
+                  <Center className="h-full w-full">
+                    <Stack
+                      gap="xs"
+                      align="center"
+                      className="max-w-md text-center"
+                    >
+                      <Text as="span" variant="body">
+                        Can't draw notes: the browser has no GPU available.
+                      </Text>
+                      <Text
+                        as="span"
+                        variant="body"
+                        className="text-muted-foreground"
+                      >
+                        Graphics acceleration is off in this browser, often
+                        after a GPU crash. Restart the browser; chrome://gpu
+                        shows the details.
+                      </Text>
+                    </Stack>
+                  </Center>
+                </Layer>
+              ) : scoreFailure !== null ? (
+                /* A setting could not be read: not "no notes", not a spinner. */
+                <Layer>
+                  <Center className="h-full w-full">
+                    <ResourceErrorInline
+                      variant="block"
+                      subject="the song's settings"
+                      error={scoreFailure.error}
+                      refetch={scoreFailure.refetch}
+                    />
+                  </Center>
+                </Layer>
+              ) : viewPending ? (
+                /* The song's settings are still loading: not "no notes". */
+                <Layer decorative>
+                  <Center className="h-full w-full">
+                    <Loading />
+                  </Center>
+                </Layer>
+              ) : score.notes.length === 0 ? (
+                /* Empty-score affordance. */
+                // Full-bleed layer over the lane (sibling of the canvas/scroll
+                // layers), centering the empty-state message.
+                <Layer decorative>
+                  <Center className="h-full w-full">
                     <Text
                       as="span"
                       variant="body"
                       className="text-muted-foreground"
                     >
-                      Graphics acceleration is off in this browser, often after
-                      a GPU crash. Restart the browser; chrome://gpu shows the
-                      details.
+                      No notes to display. Load a source to see the piano roll.
                     </Text>
-                  </Stack>
-                </Center>
-              </Layer>
-            ) : scoreFailure !== null ? (
-              /* A setting could not be read: not "no notes", not a spinner. */
-              <Layer>
-                <Center className="h-full w-full">
-                  <ResourceErrorInline
-                    variant="block"
-                    subject="the song's settings"
-                    error={scoreFailure.error}
-                    refetch={scoreFailure.refetch}
-                  />
-                </Center>
-              </Layer>
-            ) : viewPending ? (
-              /* The song's settings are still loading: not "no notes". */
-              <Layer decorative>
-                <Center className="h-full w-full">
-                  <Loading />
-                </Center>
-              </Layer>
-            ) : score.notes.length === 0 ? (
-              /* Empty-score affordance. */
-              // Full-bleed layer over the lane (sibling of the canvas/scroll
-              // layers), centering the empty-state message.
-              <Layer decorative>
-                <Center className="h-full w-full">
-                  <Text
-                    as="span"
-                    variant="body"
-                    className="text-muted-foreground"
-                  >
-                    No notes to display. Load a source to see the piano roll.
-                  </Text>
-                </Center>
-              </Layer>
-            ) : null}
-          </Placed>
+                  </Center>
+                </Layer>
+              ) : null}
+            </Placed>
+          </RollMarks>
         </LaneInsetsProvider>
       </Clip>
 

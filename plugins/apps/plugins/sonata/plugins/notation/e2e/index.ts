@@ -6,6 +6,7 @@ export {
   deleteSong,
   importMusicXml,
   noteBoxes,
+  openSection,
   openSheet,
   pauseButton,
   pianoPiece,

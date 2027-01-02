@@ -3,6 +3,8 @@ import {
   accidentalGlyph,
   fifthsToTonic,
   makeKeySpeller,
+  signatureAlter,
+  signatureSteps,
   tonicFifths,
 } from "./spelling";
 
@@ -96,5 +98,18 @@ describe("makeKeySpeller — the key's own signature", () => {
       alter: -1,
       octave: 4,
     });
+  });
+});
+
+describe("signatureSteps", () => {
+  it("names the letters in the order they are written", () => {
+    expect(signatureSteps(0)).toEqual([]);
+    expect(signatureSteps(2)).toEqual(["F", "C"]);
+    expect(signatureSteps(-3)).toEqual(["B", "E", "A"]);
+  });
+  it("says what each letter becomes", () => {
+    expect(signatureAlter(-3, "B")).toBe(-1);
+    expect(signatureAlter(2, "F")).toBe(1);
+    expect(signatureAlter(2, "B")).toBe(0);
   });
 });

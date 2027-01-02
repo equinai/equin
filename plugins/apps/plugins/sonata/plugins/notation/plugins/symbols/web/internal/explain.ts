@@ -1,35 +1,31 @@
 import {
-  alteredLetters,
   spelledName,
   type SheetMark,
   type SheetNote,
   type SheetSystem,
 } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
-import { termsOf, type Term } from "./words";
+import {
+  accidentalSign,
+  dynamicSign,
+  keySignatureSign,
+  sign,
+  SIGNS,
+  termsOf,
+  type Alter,
+  type Explanation,
+  type Sign,
+  type Term,
+} from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/core";
 
-// What each mark is called and what to do at the piano, for someone learning to
-// read. A sign or a word not known here has no explanation: never a guess.
+// What each printed mark is called and what to do at the piano, for someone
+// learning to read. The signs the piano roll draws too, and every word, have
+// their texts in the sign glossary. A sign or a word not known has no
+// explanation: never a guess.
 
-/** What to say of a mark. */
-export type Explanation =
-  | { readonly kind: "sign"; readonly name: string; readonly says: string }
-  /** Several words, each with its meaning. */
-  | { readonly kind: "terms"; readonly terms: readonly Term[] };
-
-type Sign = readonly [name: string, says: string];
-
-const sign = ([name, says]: Sign): Explanation => ({
-  kind: "sign",
-  name,
-  says,
-});
 const lookUp = (
-  table: Readonly<Record<string, Sign>>,
+  table: Readonly<Record<string, Explanation>>,
   key: string | undefined,
-): Explanation | null => {
-  const found = key === undefined ? undefined : table[key];
-  return found === undefined ? null : sign(found);
-};
+): Explanation | null => (key === undefined ? null : (table[key] ?? null));
 
 /** Names of lengths, from the whole note down, each half of the one before. */
 const LENGTHS = [
@@ -96,110 +92,40 @@ const CLEFS: Readonly<Record<string, Sign>> = (() => {
   };
 })();
 
-const ARTICULATIONS: Readonly<Record<string, Sign>> = (() => {
-  const both = (above: string, below: string, s: Sign) => ({
-    [above]: s,
-    [below]: s,
-  });
-  return {
-    ...both("E4A0", "E4A1", [
-      "Accent",
-      "Play this note louder than those around it.",
-    ]),
-    ...both("E4A2", "E4A3", [
-      "Staccato",
-      "Play the note short: let go of the key at once.",
-    ]),
-    ...both("E4A4", "E4A5", [
-      "Tenuto",
-      "Hold the note for its full length, leaning on it a little.",
-    ]),
-    ...both("E4A6", "E4A7", [
-      "Staccatissimo",
-      "Play the note as short as possible.",
-    ]),
-    ...both("E4A8", "E4A9", [
-      "Staccatissimo",
-      "Play the note as short as possible.",
-    ]),
-    ...both("E4AA", "E4AB", [
-      "Staccatissimo",
-      "Play the note as short as possible.",
-    ]),
-    ...both("E4AC", "E4AD", [
-      "Marcato",
-      "A strong accent: play this note much louder than those around it.",
-    ]),
-    ...both("E4AE", "E4AF", ["Marcato and staccato", "Strong and short."]),
-    ...both("E4B0", "E4B1", [
-      "Accent and staccato",
-      "Louder than the notes around it, and short.",
-    ]),
-    ...both("E4B2", "E4B3", [
-      "Tenuto and staccato",
-      "Lean on the note, then leave a small gap before the next.",
-    ]),
-    ...both("E4B4", "E4B5", [
-      "Tenuto and accent",
-      "Louder than the notes around it, and held for its full length.",
-    ]),
-  };
-})();
-
-const ORNAMENTS: Readonly<Record<string, Sign>> = {
-  E566: [
-    "Trill",
-    "Alternate quickly between this note and the one just above, for as long as the note lasts.",
-  ],
-  E567: [
-    "Turn",
-    "Circle the note quickly: the one above, the note, the one below, the note.",
-  ],
-  E568: [
-    "Inverted turn",
-    "Circle the note quickly: the one below, the note, the one above, the note.",
-  ],
-  E56C: [
-    "Short trill",
-    "Quickly play the note, the one just above, and the note again.",
-  ],
-  E56D: [
-    "Mordent",
-    "Quickly play the note, the one just below, and the note again.",
-  ],
+/** Each articulation above and below its note, as SMuFL pairs them. */
+const ARTICULATIONS: Readonly<Record<string, Explanation>> = {
+  E4A0: SIGNS.accent,
+  E4A1: SIGNS.accent,
+  E4A2: SIGNS.staccato,
+  E4A3: SIGNS.staccato,
+  E4A4: SIGNS.tenuto,
+  E4A5: SIGNS.tenuto,
+  E4A6: SIGNS.staccatissimo,
+  E4A7: SIGNS.staccatissimo,
+  E4A8: SIGNS.staccatissimo,
+  E4A9: SIGNS.staccatissimo,
+  E4AA: SIGNS.staccatissimo,
+  E4AB: SIGNS.staccatissimo,
+  E4AC: SIGNS.marcato,
+  E4AD: SIGNS.marcato,
+  E4AE: SIGNS.marcatoStaccato,
+  E4AF: SIGNS.marcatoStaccato,
+  E4B0: SIGNS.accentStaccato,
+  E4B1: SIGNS.accentStaccato,
+  E4B2: SIGNS.tenutoStaccato,
+  E4B3: SIGNS.tenutoStaccato,
+  E4B4: SIGNS.tenutoAccent,
+  E4B5: SIGNS.tenutoAccent,
 };
 
-const DYNAMICS: Readonly<Record<string, Sign>> = {
-  pppppp: ["pppppp", "As soft as you possibly can."],
-  ppppp: ["ppppp", "As soft as you possibly can."],
-  pppp: ["pppp", "As soft as you can."],
-  ppp: ["ppp, pianississimo", "Extremely soft."],
-  pp: ["pp, pianissimo", "Very soft."],
-  p: ["p, piano", "Soft."],
-  mp: ["mp, mezzo piano", "Medium soft."],
-  mf: ["mf, mezzo forte", "Medium loud."],
-  f: ["f, forte", "Loud."],
-  ff: ["ff, fortissimo", "Very loud."],
-  fff: ["fff, fortississimo", "Extremely loud."],
-  ffff: ["ffff", "As loud as you can."],
-  fffff: ["fffff", "As loud as you possibly can."],
-  ffffff: ["ffffff", "As loud as you possibly can."],
-  fp: ["fp, forte piano", "Strike loud, then soft at once."],
-  sf: ["sf, sforzando", "A sudden strong accent on this note."],
-  sfz: ["sfz, sforzando", "A sudden strong accent on this note."],
-  sffz: ["sffz, sforzando", "A sudden, very strong accent on this note."],
-  fz: ["fz, forzando", "A sudden strong accent on this note."],
-  rf: ["rf, rinforzando", "Suddenly stronger, on this note or a short group."],
-  rfz: [
-    "rfz, rinforzando",
-    "Suddenly stronger, on this note or a short group.",
-  ],
-  sfp: ["sfp, sforzando piano", "A sudden strong accent, then soft at once."],
-  sfpp: [
-    "sfpp, sforzando pianissimo",
-    "A sudden strong accent, then very soft at once.",
-  ],
+const ORNAMENTS: Readonly<Record<string, Explanation & { kind: "sign" }>> = {
+  E566: SIGNS.trill,
+  E567: SIGNS.turn,
+  E568: SIGNS.invertedTurn,
+  E56C: SIGNS.shortTrill,
+  E56D: SIGNS.mordent,
 };
+
 /** SMuFL's dynamics, each sign to its letters. */
 const DYNAMIC_LETTERS: Readonly<Record<string, string>> = {
   E520: "p",
@@ -254,17 +180,9 @@ const SAME = {
     "Two repeats",
     "Repeat the part that ends here, then the part that starts here.",
   ],
-  fermata: [
-    "Fermata",
-    "Hold the note or the rest longer than written, as long as feels right.",
-  ],
   glissando: [
     "Glissando",
     "Slide quickly over the keys from one note to the other.",
-  ],
-  slur: [
-    "Slur",
-    "Play the notes under the curve smoothly connected (legato), as one phrase.",
   ],
   tie: [
     "Tie",
@@ -273,14 +191,6 @@ const SAME = {
   "let-ring": [
     "Let ring",
     "Let the note go on sounding, with the pedal if need be. There is no second note to play.",
-  ],
-  crescendo: [
-    "Crescendo",
-    "Get louder little by little, from the point to the open end.",
-  ],
-  diminuendo: [
-    "Diminuendo",
-    "Get softer little by little, from the open end to the point.",
   ],
   breath: [
     "Breath mark",
@@ -310,8 +220,10 @@ export function explain(
   const placed = system.notes.find((n) => n.note.id === mark.note);
   const note = placed?.note;
   switch (kind) {
-    case "clef":
-      return lookUp(CLEFS, first);
+    case "clef": {
+      const clef = first === undefined ? undefined : CLEFS[first];
+      return clef === undefined ? null : sign(clef);
+    }
     case "articulation":
       return lookUp(ARTICULATIONS, first);
     case "ornament":
@@ -322,10 +234,7 @@ export function explain(
             "Rolled chord, downwards",
             "Play the notes of the chord quickly one after the other, from the highest down, and hold them.",
           ])
-        : sign([
-            "Rolled chord (arpeggio)",
-            "Play the notes of the chord quickly one after the other, from the lowest up, and hold them.",
-          ]);
+        : SIGNS.rolled;
     case "brace":
       // A curved one: a bracket has glyphs at its ends, a plain line is straight.
       if (glyphs.length > 0 || mark.lines.every((l) => l.length <= 4))
@@ -369,13 +278,13 @@ export function explain(
       return tremolo(mark);
     case "flag":
       return note?.grace
-        ? GRACE
+        ? SIGNS.grace
         : shortNote(
             Math.floor((parseInt(first!, 16) - 0xe240) / 2) + 1,
             "flag",
           );
     case "beam":
-      return note?.grace ? GRACE : shortNote(beamsAt(mark, x), "beam");
+      return note?.grace ? SIGNS.grace : shortNote(beamsAt(mark, x), "beam");
     case "dot":
       return dots(mark);
     case "rest": {
@@ -399,24 +308,25 @@ export function explain(
       return pedal(glyphs);
     case "dynamic": {
       const letters = glyphs.map((g) => DYNAMIC_LETTERS[g] ?? "?").join("");
-      return letters === "" ? words(text) : lookUp(DYNAMICS, letters);
+      return letters === "" ? words(text) : dynamicSign(letters);
     }
     case "tempo":
     case "words":
       return words(text);
+    case "fermata":
+    case "slur":
+    case "crescendo":
+    case "diminuendo":
+      return SIGNS[kind];
     case "double-barline":
     case "barline":
     case "final-barline":
     case "repeat-start":
     case "repeat-end":
     case "repeat-both":
-    case "fermata":
     case "glissando":
-    case "slur":
     case "tie":
     case "let-ring":
-    case "crescendo":
-    case "diminuendo":
     case "breath":
     case "caesura":
     case "bar-rest":
@@ -430,20 +340,15 @@ export function explain(
   }
 }
 
-const GRACE = sign([
-  "Grace note",
-  "An ornament: usually played very quickly, just before the main note, without a place in the count. In older music, one without a slash can take part of the main note's time.",
-]);
-
 /** An ornament, with or without the accidental of its other note. */
 function ornament(glyphs: readonly string[]): Explanation | null {
   const code = glyphs.find((g) => g in ORNAMENTS);
   const found = code === undefined ? undefined : ORNAMENTS[code];
   if (found === undefined) return null;
-  const [name, says] = found;
+  const { name, says } = found;
   return glyphs.some((g) => g in ACCIDENTALS)
     ? sign([name, `${says} The small sign with it changes the note beside it.`])
-    : sign(found);
+    : found;
 }
 
 /** Its strokes: across the stem, or beams between two notes. */
@@ -545,17 +450,7 @@ function keySignature(glyphs: readonly string[]): Explanation | null {
           "Key signature cancelled",
           "The sharps or flats of the signature before no longer count.",
         ]);
-  const letters = alteredLetters(fifths).map((diatonic) =>
-    spelledName({ diatonic, alter: 0 }, { octave: false }),
-  );
-  const list =
-    letters.length === 1
-      ? letters[0]!
-      : `${letters.slice(0, -1).join(", ")} and ${letters.at(-1)!}`;
-  return sign([
-    "Key signature",
-    `Play every ${list}, high or low, as a ${fifths > 0 ? "sharp" : "flat"}.`,
-  ]);
+  return keySignatureSign(fifths);
 }
 
 const SEVERAL: Readonly<Record<string, string>> = {
@@ -622,31 +517,13 @@ function ending(text: string): Explanation | null {
       ]);
 }
 
-const ACCIDENTALS: Readonly<
-  Record<string, { name: string; does: (letter: string) => string }>
-> = {
-  E262: {
-    name: "Sharp",
-    does: (l) => `Raises ${l}: play the very next key to its right.`,
-  },
-  E260: {
-    name: "Flat",
-    does: (l) => `Lowers ${l}: play the very next key to its left.`,
-  },
-  E261: {
-    name: "Natural",
-    does: (l) => `Cancels a sharp or a flat: play plain ${l}, the white key.`,
-  },
-  E263: {
-    name: "Double sharp",
-    does: (l) =>
-      `Raises ${l} twice: play two keys to its right, counting the black ones.`,
-  },
-  E264: {
-    name: "Double flat",
-    does: (l) =>
-      `Lowers ${l} twice: play two keys to its left, counting the black ones.`,
-  },
+/** The alteration each accidental writes. */
+const ACCIDENTALS: Readonly<Record<string, Alter>> = {
+  E262: 1,
+  E260: -1,
+  E261: 0,
+  E263: 2,
+  E264: -2,
 };
 const BRACKET = "E26A";
 
@@ -656,16 +533,18 @@ function accidental(
 ): Explanation | null {
   const found = glyphs.flatMap((g) => ACCIDENTALS[g] ?? []);
   if (found.length !== 1) return null;
-  const { name, does } = found[0]!;
-  const letter = spelledName({ diatonic, alter: 0 }, { octave: false });
+  const { name, does } = accidentalSign(
+    found[0]!,
+    spelledName({ diatonic, alter: 0 }, { octave: false }),
+  );
   return glyphs.includes(BRACKET)
     ? sign([
         `${name}, as a reminder`,
-        `${does(letter)} In brackets because it only confirms what already holds.`,
+        `${does} In brackets because it only confirms what already holds.`,
       ])
     : sign([
         name,
-        `${does(letter)} It holds for this line or space until the bar line.`,
+        `${does} It holds for this line or space until the bar line.`,
       ]);
 }
 
@@ -786,9 +665,9 @@ function words(text: string): Explanation | null {
           DYNAMIC_LETTERS[c.codePointAt(0)!.toString(16).toUpperCase()] ?? "?",
       )
       .join("");
-    const found = DYNAMICS[letters];
-    if (found !== undefined)
-      terms.push({ printed: found[0], full: null, means: found[1] });
+    const found = dynamicSign(letters);
+    if (found !== null)
+      terms.push({ printed: found.name, full: null, means: found.says });
   }
   terms.unshift(...termsOf(rest.replace(/[\uE000-\uF8FF]/gu, " ")));
   if (terms.length === 0) return null;

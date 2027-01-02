@@ -1,7 +1,7 @@
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import type { Explanation } from "../internal/explain";
-import "./symbols.css";
+import type { Explanation } from "../../core";
+import "./explanation-tip.css";
 
 /** What a sign is called and what to do, or each word with what it asks for. */
 export function ExplanationTip({ of }: { of: Explanation }) {
@@ -10,7 +10,7 @@ export function ExplanationTip({ of }: { of: Explanation }) {
       ? [{ name: of.name, full: null, says: of.says }]
       : of.terms.map((t) => ({ name: t.printed, full: t.full, says: t.means }));
   return (
-    <Stack gap="xs" className="sonata-symbol-tip" data-sheet-symbol="">
+    <Stack gap="xs" className="sonata-sign-tip" data-sign-tip="">
       {rows.map(({ name, full, says }, i) => (
         <div key={i}>
           <Text variant="label" strong as="div">

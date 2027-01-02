@@ -29,6 +29,7 @@ describe("strikeScore", () => {
       ["b", 0.2, 1],
       ["a", 0.3, 0.7],
     ]);
+    expect(s.notes.map((n) => n.offBeat)).toEqual([undefined, 0.3]);
   });
 
   test("each strike is a note, the first under the note's id", () => {
@@ -46,6 +47,17 @@ describe("strikeScore", () => {
     ]);
     // The note's spelling is not its neighbour's.
     expect(s.notes.map((n) => n.spelling?.step)).toEqual(["C", undefined]);
+  });
+
+  test("only the first strike at the written pitch is not a restrike", () => {
+    const trill = [2, 0, 2, 0].map((semitones, i) => ({
+      after: i / 4,
+      duration: 1 / 4,
+      semitones,
+    }));
+    expect(
+      strikeScore(scoreOf([note("a", 0, trill)])).notes.map((n) => n.restrike),
+    ).toEqual([undefined, undefined, undefined, true]);
   });
 
   test("a score struck as written is itself", () => {

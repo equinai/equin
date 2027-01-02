@@ -128,12 +128,16 @@ export {
   isAccidental,
   spellScore,
   tonicFifths,
+  keyFifths,
+  signatureSteps,
+  signatureAlter,
   fifthsToTonic,
 } from "./spelling";
 export type { KeySpeller } from "./spelling";
 
 export {
   effectiveKeyAt,
+  keyFinder,
   collectKeyEntries,
   songKey,
   asKeySignature,

@@ -22,6 +22,7 @@
  * {@link UNROLL_MIN_AHEAD_BEATS} beyond the first copy, capped at
  * {@link UNROLL_MAX_COPIES}.
  */
+import { asKeySignature, effectiveKeyAt } from "./key-context";
 import { pedalSpans } from "./pedal";
 import { bars, scoreEndBeat, scoreStartBeat } from "./helpers";
 import { cycleBeats, cycleStart, songPosition } from "./loop-cycle";
@@ -149,7 +150,8 @@ export function copyId(id: string, k: number): string {
  * pedal spans clipped likewise, and the body's tempo and meter, opened by the
  * rest timed at the tempo in force at its start and metered like A. Annotation
  * `data` is copied verbatim: a beat inside a payload (a lyric line's chord
- * beats) stays a score beat.
+ * beats) stays a score beat. A copy states the key at A when only the song's
+ * opening does.
  */
 export function unrollLoop(score: Score, cycle: LoopCycle): AxisScore {
   const a = cycle.start;
@@ -192,6 +194,30 @@ export function unrollLoop(score: Score, cycle: LoopCycle): AxisScore {
       });
     }
   });
+
+  // The key at A may come from the song's start alone (`meta.key`), with nothing
+  // in the body to copy: a change of key inside the loop would then last into the
+  // next copy's head. Each copy states it.
+  const keyAtA = effectiveKeyAt(score, a);
+  const bodyKeys = bodyAnnotations.filter(
+    (an) => an.type === "key" && asKeySignature(an) !== null,
+  );
+  if (
+    keyAtA !== undefined &&
+    bodyKeys.length > 0 &&
+    bodyKeys.every((an) => an.start > a)
+  ) {
+    const end = Math.min(...bodyKeys.map((an) => an.start));
+    for (const shift of shifts) {
+      annotations.push({
+        type: "key",
+        source: "authored",
+        start: a + shift,
+        end: end + shift,
+        data: keyAtA,
+      });
+    }
+  }
 
   // --- pedal ---------------------------------------------------------------
   const pedalEvents: PedalEvent[] = [];

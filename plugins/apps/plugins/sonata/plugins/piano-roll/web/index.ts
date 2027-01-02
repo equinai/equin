@@ -4,6 +4,7 @@ import { lazyComponent } from "@plugins/primitives/plugins/lazy-component/web";
 import { SonataPlayer } from "@plugins/apps/plugins/sonata/plugins/player/web";
 import { Sonata } from "@plugins/apps/plugins/sonata/plugins/shell/web";
 import { sonataPlayerPane } from "@plugins/apps/plugins/sonata/plugins/library/web";
+import { PIANO_ROLL_DISPLAY } from "@plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/web";
 import { SpreadWheel } from "./components/spread-wheel";
 import { pianoRollConfig } from "../shared/config";
 import { PianoRollFx } from "./slots";
@@ -38,8 +39,8 @@ export default {
     // `match` is the dispatch key the player selects on (`key: activeDisplayId`).
     // It equals `id` here so the picker's id and the dispatch key stay in lockstep.
     SonataPlayer.Display({
-      match: "piano-roll",
-      id: "piano-roll",
+      match: PIANO_ROLL_DISPLAY,
+      id: PIANO_ROLL_DISPLAY,
       label: "Piano roll",
       icon: sonataIcons.icon("piano-roll"),
       capabilities: ["time-axis", "pitch-plane"],

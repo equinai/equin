@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import type {
   PrintedScore,
   Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import { readScoreFonts } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/music-font/web/testing";
 import { transposeScore } from "@plugins/apps/plugins/sonata/plugins/theory/core";
 import type { PlacedNote, Sheet, SheetSystem } from "../../core";
 import { markBounds } from "../../core/marks";
@@ -98,19 +98,7 @@ const passes = (...p: [measure: number, startBeat: number][]) =>
 
 let engraver: Engraver;
 beforeAll(async () => {
-  const font = (name: string) =>
-    new Uint8Array(
-      readFileSync(new URL(`./fonts/${name}`, import.meta.url).pathname),
-    );
-  engraver = await Engraver.start(
-    {
-      music: font("leland.otf"),
-      text: ["Edwin-Roman", "Edwin-Italic", "Edwin-Bold", "Edwin-BdIta"].map(
-        (f) => font(`${f}.otf`),
-      ),
-    },
-    "test",
-  );
+  engraver = await Engraver.start(readScoreFonts(), "test");
 });
 
 function run<T>(steps: Generator<void, T>): T {

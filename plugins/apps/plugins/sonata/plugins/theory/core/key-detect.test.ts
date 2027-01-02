@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   collectKeyEntries,
   emptyScore,
+  spellScore,
+  type KeySignature,
   type Note,
   type Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
@@ -85,5 +87,72 @@ describe("inferKeys", () => {
     for (let i = 1; i < keys.length; i++) {
       expect(keys[i]!.key).not.toEqual(keys[i - 1]!.key);
     }
+  });
+});
+
+describe("inferKeys, forced over a written key", () => {
+  const key = (tonic: string, mode: "major" | "minor"): KeySignature => ({
+    tonic,
+    mode,
+  });
+  /** The score's keys once detected, its notes written in `written(beat)`. */
+  const forced = (
+    chords: string,
+    header: KeySignature,
+    written: ((beat: number) => KeySignature) | null,
+  ) => {
+    const score = chordScore(chords);
+    const notes = score.notes.map((n) => {
+      if (written === null) return n;
+      const meta = { ...score.meta, key: written(n.start) };
+      return spellScore({ ...score, meta, notes: [n] }).notes[0]!;
+    });
+    return collectKeyEntries(
+      inferKeys(
+        { ...score, notes, meta: { ...score.meta, key: header } },
+        { force: true },
+      ),
+    );
+  };
+  const names = (...args: Parameters<typeof forced>) =>
+    forced(...args).map((e) => `${e.key.tonic} ${e.key.mode}`);
+  const cSharp = progression(["Db", "Gb", "Ab", "Db", "Gb", "Ab", "Db"], 4);
+  const ebMinor = progression(
+    ["Ebm", "Abm", "Bb", "Ebm", "Abm", "Bb", "Ebm"],
+    4,
+  );
+
+  it("names the key as its notes are written", () => {
+    for (const [chords, k] of [
+      [cSharp, key("C#", "major")],
+      [cSharp, key("Db", "major")],
+      [ebMinor, key("D#", "minor")],
+      [ebMinor, key("Eb", "minor")],
+    ] as const)
+      expect(names(chords, k, () => k)).toEqual([`${k.tonic} ${k.mode}`]);
+  });
+
+  it("gives the usual name to notes without a spelling, whatever the header", () => {
+    expect(names(cSharp, key("D", "major"), null)).toEqual(["Db major"]);
+    expect(names(cSharp, key("C#", "major"), null)).toEqual(["Db major"]);
+  });
+
+  it("is not misled by the header's side", () => {
+    const db = key("Db", "major");
+    expect(names(cSharp, key("D", "major"), () => db)).toEqual(["Db major"]);
+  });
+
+  it("names a section by its own notes, though it is found before its key is written", () => {
+    const minor = ["C#m", "G#7", "C#m", "F#m", "C#m", "G#7", "C#m", "G#7"];
+    const major = ["Db", "Gb", "Ab", "Db", "Gb", "Ab", "Db", "Db"];
+    const song = `${progression(minor, 8)} ${progression(major, 8, 64)}`;
+    const keys = forced(song, key("C#", "minor"), (beat) =>
+      beat < 64 ? key("C#", "minor") : key("Db", "major"),
+    );
+    expect(keys.map((e) => `${e.key.tonic} ${e.key.mode}`)).toEqual([
+      "C# minor",
+      "Db major",
+    ]);
+    expect(keys[1]!.beat).toBeLessThan(64);
   });
 });

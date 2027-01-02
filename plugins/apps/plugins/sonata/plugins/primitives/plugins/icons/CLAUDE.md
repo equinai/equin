@@ -17,6 +17,7 @@
     - `apps/sonata/audio/metronome`
     - `apps/sonata/notation`
     - `apps/sonata/piano-roll`
+    - `apps/sonata/piano-roll/marks`
     - `apps/sonata/rich/chord-progression`
     - `apps/sonata/rich/chord-readout`
     - `apps/sonata/rich/circle-of-fifths`

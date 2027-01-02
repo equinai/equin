@@ -216,6 +216,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.sonata.library.source","plugin":"apps.sonata.library","key":"source","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.notation.aid","plugin":"apps.sonata.notation","key":"aid","meta":{"kind":"render","reorderable":true,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.piano-roll.fx","plugin":"apps.sonata.piano-roll","key":"fx","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
+  {"id":"apps.sonata.piano-roll.marks.mark","plugin":"apps.sonata.piano-roll.marks","key":"mark","meta":{"kind":"render","reorderable":true,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.player.display","plugin":"apps.sonata.player","key":"display","meta":{"kind":"dispatch","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.player.effect","plugin":"apps.sonata.player","key":"effect","meta":{"kind":"mount","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.player.transport","plugin":"apps.sonata.player","key":"transport","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

@@ -20,8 +20,12 @@
 
 import {
   bars,
+  fifthsToTonic,
+  keyFifths,
+  signatureAlter,
   type Annotation,
   type KeySignature,
+  type Note,
   type Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 
@@ -266,6 +270,34 @@ export function tonicName(pc: number, mode: "major" | "minor"): string {
   return (mode === "major" ? MAJOR_NAMES : MINOR_NAMES)[pc]!;
 }
 
+/**
+ * A detected key under the name its notes are written in. C♯ major and D♭ major
+ * are the same keys of the piano, but notes printed with sharps read as all
+ * accidentals in D♭. The other name is taken when its signature (7 sharps or
+ * flats at most) writes more of the notes; notes without a spelling say nothing,
+ * and leave the conventional name.
+ */
+function namedAsWritten(
+  conventional: KeySignature,
+  notes: readonly Note[],
+): KeySignature {
+  const own = keyFifths(conventional);
+  const other = own > 0 ? own - 12 : own + 12;
+  if (Math.abs(other) > 7) return conventional;
+  const written = (fifths: number) =>
+    notes.filter(
+      ({ spelling }) =>
+        spelling && spelling.alter === signatureAlter(fifths, spelling.step),
+    ).length;
+  if (written(other) <= written(own)) return conventional;
+  const { mode } = conventional;
+  // As a key is stored: "Db", not "D♭".
+  const tonic = fifthsToTonic(other + (mode === "minor" ? 3 : 0))
+    .replace("♯", "#")
+    .replace("♭", "b");
+  return { tonic, mode };
+}
+
 /** Note letter → natural pitch-class. */
 const LETTER_PC: Record<string, number> = {
   C: 0,
@@ -332,7 +364,9 @@ interface Region {
  * so the song is treated as keyless and the key is inferred from the notes. This
  * makes the whole downstream pipeline (note spelling, chord analysis, the
  * readout) use the inferred key, exactly as it would for a genuinely keyless
- * song. Outside `force`, never touches `meta.key`; only appends annotations.
+ * song. The notes keep the spelling they are written with, which picks the name of
+ * a key that has two ({@link namedAsWritten}). Outside `force`, never touches
+ * `meta.key`; only appends annotations.
  */
 export function inferKeys(score: Score, opts?: { force?: boolean }): Score {
   // 1. Authored truth. By default, bail if a key is already declared. With
@@ -341,8 +375,8 @@ export function inferKeys(score: Score, opts?: { force?: boolean }): Score {
   const hasAuthoredKey =
     score.meta.key !== undefined ||
     score.annotations.some((a) => a.type === "key" && a.source === "authored");
+  if (hasAuthoredKey && !opts?.force) return score;
   if (hasAuthoredKey) {
-    if (!opts?.force) return score;
     score = {
       ...score,
       meta: { ...score.meta, key: undefined },
@@ -474,7 +508,10 @@ export function inferKeys(score: Score, opts?: { force?: boolean }): Score {
       type: "key",
       start: startBeat,
       end: endBeat,
-      data: { tonic, mode: r.mode } satisfies KeySignature,
+      data: namedAsWritten(
+        { tonic, mode: r.mode },
+        score.notes.filter((n) => n.start >= startBeat && n.start < endBeat),
+      ),
       source: "derived",
       // Pearson correlation is in [-1, 1]; we only reach here above the floor
       // (≥ 0.5), so clamp to [0, 1] for a presentable confidence.

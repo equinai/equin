@@ -14,6 +14,8 @@
     - `apps/sonata/score.beatGrid`
     - `apps/sonata/score.ChordData`
     - `apps/sonata/score.effectiveKeyAt`
+    - `apps/sonata/score.fifthsToTonic`
+    - `apps/sonata/score.keyFifths`
     - `apps/sonata/score.KeySignature`
     - `apps/sonata/score.KeySpeller`
     - `apps/sonata/score.LyricData`
@@ -21,6 +23,7 @@
     - `apps/sonata/score.Note`
     - `apps/sonata/score.Score`
     - `apps/sonata/score.scoreEndBeat`
+    - `apps/sonata/score.signatureAlter`
     - `music/chord-box.MAJOR_SCALE`
     - `music/chord-box.rootReading`
   - Exports (types):

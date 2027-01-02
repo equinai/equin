@@ -1,0 +1,7 @@
+// @hash 12e9e4bea4fd
+{
+  // Show the sheet marks that are switched on.
+  "marksOn": true,
+  // What the piano roll shows of what the sheet writes.
+  "marks": {}
+}

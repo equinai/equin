@@ -1680,6 +1680,14 @@
         "pixi.js": "^8.24.0",
       },
     },
+    "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks": {
+      "name": "@equin/plugin-apps-sonata-piano-roll-marks",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/key": {
+      "name": "@equin/plugin-apps-sonata-piano-roll-marks-key",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/pitch-layout": {
       "name": "@equin/plugin-apps-sonata-pitch-layout",
       "version": "0.0.1",
@@ -1694,6 +1702,10 @@
     },
     "plugins/apps/plugins/sonata/plugins/primitives": {
       "name": "@equin/plugin-apps-sonata-primitives",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/primitives/plugins/display-switches": {
+      "name": "@equin/plugin-apps-sonata-primitives-display-switches",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/sonata/plugins/primitives/plugins/glass": {
@@ -1716,8 +1728,16 @@
       "name": "@equin/plugin-apps-sonata-primitives-keyboard",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/sonata/plugins/primitives/plugins/music-font": {
+      "name": "@equin/plugin-apps-sonata-primitives-music-font",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/primitives/plugins/rhythm-circle": {
       "name": "@equin/plugin-apps-sonata-primitives-rhythm-circle",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary": {
+      "name": "@equin/plugin-apps-sonata-primitives-sign-glossary",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/sonata/plugins/primitives/plugins/source-line": {
@@ -10327,6 +10347,10 @@
 
     "@equin/plugin-apps-sonata-piano-roll-fx-shatter": ["@equin/plugin-apps-sonata-piano-roll-fx-shatter@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/fx-shatter"],
 
+    "@equin/plugin-apps-sonata-piano-roll-marks": ["@equin/plugin-apps-sonata-piano-roll-marks@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks"],
+
+    "@equin/plugin-apps-sonata-piano-roll-marks-key": ["@equin/plugin-apps-sonata-piano-roll-marks-key@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/key"],
+
     "@equin/plugin-apps-sonata-pitch-layout": ["@equin/plugin-apps-sonata-pitch-layout@workspace:plugins/apps/plugins/sonata/plugins/pitch-layout"],
 
     "@equin/plugin-apps-sonata-playback-history": ["@equin/plugin-apps-sonata-playback-history@workspace:plugins/apps/plugins/sonata/plugins/playback-history"],
@@ -10334,6 +10358,8 @@
     "@equin/plugin-apps-sonata-player": ["@equin/plugin-apps-sonata-player@workspace:plugins/apps/plugins/sonata/plugins/player"],
 
     "@equin/plugin-apps-sonata-primitives": ["@equin/plugin-apps-sonata-primitives@workspace:plugins/apps/plugins/sonata/plugins/primitives"],
+
+    "@equin/plugin-apps-sonata-primitives-display-switches": ["@equin/plugin-apps-sonata-primitives-display-switches@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/display-switches"],
 
     "@equin/plugin-apps-sonata-primitives-glass": ["@equin/plugin-apps-sonata-primitives-glass@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/glass"],
 
@@ -10345,7 +10371,11 @@
 
     "@equin/plugin-apps-sonata-primitives-keyboard": ["@equin/plugin-apps-sonata-primitives-keyboard@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/keyboard"],
 
+    "@equin/plugin-apps-sonata-primitives-music-font": ["@equin/plugin-apps-sonata-primitives-music-font@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/music-font"],
+
     "@equin/plugin-apps-sonata-primitives-rhythm-circle": ["@equin/plugin-apps-sonata-primitives-rhythm-circle@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/rhythm-circle"],
+
+    "@equin/plugin-apps-sonata-primitives-sign-glossary": ["@equin/plugin-apps-sonata-primitives-sign-glossary@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary"],
 
     "@equin/plugin-apps-sonata-primitives-source-line": ["@equin/plugin-apps-sonata-primitives-source-line@workspace:plugins/apps/plugins/sonata/plugins/primitives/plugins/source-line"],
 

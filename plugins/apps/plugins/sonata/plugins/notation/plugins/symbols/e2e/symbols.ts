@@ -107,7 +107,7 @@ await withBrowser(async (h) => {
   onBeforeFinish(() => deleteSong(song));
 
   const tip = page.locator("[data-sheet-tip]");
-  const symbol = page.locator("[data-sheet-symbol]");
+  const symbol = page.locator("[data-sign-tip]");
   const textOf = async (of: Locator) =>
     (await of.count()) === 0
       ? ""

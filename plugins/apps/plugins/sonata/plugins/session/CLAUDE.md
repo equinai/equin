@@ -191,12 +191,13 @@ A wrapper declares the contexts it provides as relay tokens (`relays`, from
     - `sessionRelays`
     - `SonataSession`
     - `TEMPO_MATH_FLOOR`
+    - `useCurrentKey`
     - `useCursorApi`
     - `useCursorSelector`
     - `useSession`
 - Cross-plugin:
-  - Imported by: 37 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×37
+  - Imported by: 39 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×39
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/session.tsx` (debt)
 

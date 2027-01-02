@@ -8,8 +8,7 @@
 - Web:
   - Contributes: `Sonata.Hud` "key-chip" → `KeyChip`
   - Uses:
-    - `apps/sonata/session.useCursorSelector`
-    - `apps/sonata/session.useSession`
+    - `apps/sonata/session.useCurrentKey`
     - `apps/sonata/shell.Sonata`
 - Cross-plugin:
   - Uses tokens:

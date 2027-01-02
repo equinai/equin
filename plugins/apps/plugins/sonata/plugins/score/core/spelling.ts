@@ -11,7 +11,7 @@
  * fixes which letters are sharp or flat, and the 7 diatonic letters cover all 7
  * letter names exactly once — so each in-key pitch-class has one spelling.
  */
-import { effectiveKeyAt } from "./key-context";
+import { keyFinder } from "./key-context";
 import type { KeySignature, PitchSpelling, Score } from "./types";
 
 type Step = PitchSpelling["step"];
@@ -91,11 +91,26 @@ export function fifthsToTonic(fifths: number): string {
   return letter + accidentalGlyph(Math.floor((fifths + 1) / 7));
 }
 
-/** Signed position on the circle of fifths for a key (negative = flats). */
-function keyFifths(key: KeySignature): number {
+/**
+ * Signed position on the circle of fifths for a key (negative = flats): how
+ * many sharps or flats its signature writes.
+ */
+export function keyFifths(key: KeySignature): number {
   // A minor key shares its relative major's signature, 3 fifths flatter than
   // the same-letter major.
   return tonicFifths(key.tonic) - (key.mode === "minor" ? 3 : 0);
+}
+
+/** The letters a signature of `fifths` alters, in the order it writes them. */
+export function signatureSteps(fifths: number): readonly Step[] {
+  return fifths > 0
+    ? SHARP_ORDER.slice(0, fifths)
+    : FLAT_ORDER.slice(0, -fifths);
+}
+
+/** What a signature of `fifths` does to a letter: 1, -1, or 0. */
+export function signatureAlter(fifths: number, step: Step): number {
+  return signatureSteps(fifths).includes(step) ? Math.sign(fifths) : 0;
 }
 
 /** Scientific octave of a spelled pitch (the octave its NATURAL letter sits in). */
@@ -182,7 +197,7 @@ export function makeKeySpeller(key?: KeySignature): KeySpeller {
  *
  * Most note sources emit `pitch` only and leave `spelling` undefined; this pass
  * resolves the staff spelling (Eb vs D#) from the key context via
- * `effectiveKeyAt`. Authored spelling is *preserved* — a note that already
+ * `keyFinder`. Authored spelling is *preserved* — a note that already
  * carries a `spelling` (e.g. from a sheet-music source) is never re-spelled, so
  * authored truth always wins over inference.
  *
@@ -204,9 +219,10 @@ export function spellScore(score: Score): Score {
     return speller;
   };
 
+  const keyAt = keyFinder(score);
   const notes = score.notes.map((note) => {
     if (note.spelling) return note; // preserve authored spelling untouched.
-    const key = effectiveKeyAt(score, note.start);
+    const key = keyAt(note.start);
     return { ...note, spelling: spellerFor(key).spell(note.pitch) };
   });
 

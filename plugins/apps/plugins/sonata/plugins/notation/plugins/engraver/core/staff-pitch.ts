@@ -1,10 +1,11 @@
-import { accidentalGlyph } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import {
+  accidentalGlyph,
+  signatureSteps,
+} from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { STAFF_STEP, type SheetSystem, type SystemStaff } from "./sheet";
 
 const SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
-/** The letters (C = 0) a key signature alters, in the order it adds them. */
-const SHARPS = [3, 0, 4, 1, 5, 2, 6] as const;
-const FLATS = [6, 2, 5, 1, 4, 0, 3] as const;
+const LETTERS = "CDEFGAB";
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
@@ -22,7 +23,7 @@ export function keyAlter(fifths: number, diatonic: number): number {
 
 /** The letters (C = 0) a key signature alters, in the order it writes them. */
 export function alteredLetters(fifths: number): readonly number[] {
-  return fifths > 0 ? SHARPS.slice(0, fifths) : FLATS.slice(0, -fifths);
+  return signatureSteps(fifths).map((step) => LETTERS.indexOf(step));
 }
 
 /** A spelled pitch in words: "F♯", or "F♯4" with its octave. */
@@ -30,7 +31,7 @@ export function spelledName(
   { diatonic, alter }: { diatonic: number; alter: number },
   { octave }: { octave: boolean },
 ): string {
-  const letter = "CDEFGAB"[mod(diatonic, 7)]!;
+  const letter = LETTERS[mod(diatonic, 7)]!;
   return `${letter}${accidentalGlyph(alter)}${octave ? Math.floor(diatonic / 7) : ""}`;
 }
 

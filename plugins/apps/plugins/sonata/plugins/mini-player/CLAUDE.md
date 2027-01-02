@@ -25,6 +25,7 @@
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/element-size.useElementSize`
     - `primitives/loading.Loading`
   - Exports (values):
     - `MINI_PLAYER_HEADER_HEIGHT`

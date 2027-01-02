@@ -15,6 +15,7 @@ export {
 export {
   markBounds,
   markDistance,
+  type MarkInk,
   type MarkBox,
   type SheetMark,
   type SheetMarkKind,

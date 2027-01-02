@@ -19,6 +19,7 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
 import { Overlay } from "@plugins/primitives/plugins/css/plugins/overlay/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
@@ -119,6 +120,12 @@ function MiniPlayerBody({
   }, [drawn, opening, play]);
 
   const { content } = useSongDocument();
+  // What the notes' corner stays under: the capsule is the lowest of the bars.
+  const [capsuleRef, capsuleHeight] = useElementSize((s) => s.height);
+  const capsuleTop =
+    header == null
+      ? CAPSULE_INSET
+      : MINI_PLAYER_HEADER_HEIGHT + CAPSULE_INSET / 3;
   if (content.kind === "failed") {
     return (
       <Center axis="both" className="h-full p-lg">
@@ -156,7 +163,10 @@ function MiniPlayerBody({
           <Placed x="fill" y="fill">
             {/* A column, so the display's filling clip takes the whole box. */}
             <Stack gap="none" className="h-full">
-              <PlayerDisplay displayId="piano-roll" />
+              <PlayerDisplay
+                displayId="piano-roll"
+                cover={{ top: capsuleTop + capsuleHeight, right: 0 }}
+              />
             </Stack>
           </Placed>
           {header == null ? null : (
@@ -187,13 +197,9 @@ function MiniPlayerBody({
           )}
           <Placed
             x={{ start: CAPSULE_INSET, end: CAPSULE_INSET }}
-            y={{
-              start:
-                header == null
-                  ? CAPSULE_INSET
-                  : MINI_PLAYER_HEADER_HEIGHT + CAPSULE_INSET / 3,
-            }}
+            y={{ start: capsuleTop }}
             layer="float"
+            ref={capsuleRef}
           >
             <Glass tint="deep">
               <PlayerTransport variant="capsule" />

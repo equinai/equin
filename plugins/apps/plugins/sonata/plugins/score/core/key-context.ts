@@ -72,22 +72,34 @@ export function collectKeyEntries(score: Score): KeyEntry[] {
 }
 
 /**
- * The key in force at `beat`: the `key` of the latest entry whose beat is at or
- * before `beat`, or `undefined` when no key is established by then (e.g. a
- * keyless score, or a beat before the first entry). Entries are ascending, so we
- * keep the last one that still satisfies `entry.beat <= beat`.
+ * Who answers "the key in force at a beat" for many beats: the `key` of the
+ * latest entry at or before it, `undefined` when none is established by then (a
+ * keyless score, or a beat before the first entry). The object returned is the
+ * same one for as long as the key does not change.
  */
+export function keyFinder(
+  score: Score,
+): (beat: number) => KeySignature | undefined {
+  const entries = collectKeyEntries(score);
+  return (beat) => {
+    // The first entry after `beat`; the one before it is in force.
+    let lo = 0;
+    let hi = entries.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (entries[mid]!.beat <= beat) lo = mid + 1;
+      else hi = mid;
+    }
+    return entries[lo - 1]?.key;
+  };
+}
+
+/** {@link keyFinder} for one beat. Asking for many, keep the finder. */
 export function effectiveKeyAt(
   score: Score,
   beat: number,
 ): KeySignature | undefined {
-  const entries = collectKeyEntries(score);
-  let active: KeySignature | undefined;
-  for (const e of entries) {
-    if (e.beat <= beat) active = e.key;
-    else break; // ascending: no later entry can satisfy beat <= `beat`.
-  }
-  return active;
+  return keyFinder(score)(beat);
 }
 
 /**

@@ -26,6 +26,7 @@ export {
   type CursorApi,
   type CursorStore,
 } from "./cursor-store";
+export { useCurrentKey } from "./current-key";
 
 export default {
   description:

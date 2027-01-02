@@ -1,0 +1,17 @@
+/* Drawn from the content's origin, in px: the signs lie far outside the box. */
+.sonata-roll-signs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sonata-roll-tip {
+  padding: 8px 11px;
+}
+.sonata-roll-tip .sonata-sign-tip {
+  max-width: 250px;
+}

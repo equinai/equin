@@ -3,7 +3,7 @@ import { enableLogToBuffer, VerovioToolkit } from "verovio/esm";
 import createVerovioModule from "verovio/wasm";
 import type { Sheet, SheetContent, SheetSystem } from "../../core";
 import { cleanMei } from "./clean-mei";
-import lelandMetadata from "./fonts/leland-metadata.json";
+import lelandMetadata from "./leland-metadata.json";
 import { readAdvances } from "./font-advance";
 import { hideStaves } from "./hide-staves";
 import { idOf, readContent } from "./read-mei";
@@ -27,7 +27,7 @@ export interface EngravingFonts {
 const OPTIONS: VerovioOptions = {
   font: "Leland",
   fontText: "Edwin",
-  // The page declares the font itself (`fonts.ts`).
+  // The page declares the font itself (music-font).
   smuflTextFont: "none",
   header: "none",
   footer: "none",

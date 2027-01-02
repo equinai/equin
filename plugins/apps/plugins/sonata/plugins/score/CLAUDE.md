@@ -60,8 +60,8 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
 ## Plugin reference
 
 - Cross-plugin:
-  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×44
+  - Imported by: 45 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×45
 - Core:
   - Exports (types):
     - `ActiveNoteIndex`
@@ -147,6 +147,8 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `fifthsToTonic`
     - `isAccidental`
     - `isPedalDownAt`
+    - `keyFifths`
+    - `keyFinder`
     - `leadInBeats`
     - `makeKeySpeller`
     - `markLaidOut`
@@ -165,6 +167,8 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `scaleTempo`
     - `scoreEndBeat`
     - `scoreStartBeat`
+    - `signatureAlter`
+    - `signatureSteps`
     - `songAxis`
     - `songKey`
     - `songNotation`

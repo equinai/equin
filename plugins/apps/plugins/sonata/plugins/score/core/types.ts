@@ -153,6 +153,18 @@ export interface Note {
    * written; only the performance (`performScore`) reads this. Never empty.
    */
   strikes?: readonly Strike[];
+  /**
+   * In a performance, a strike of a written note that was already struck at its
+   * own pitch (a trill coming back). What a page writes once, such as an
+   * accidental, belongs to the strike without it.
+   */
+  restrike?: true;
+  /**
+   * In a performance, how far this strike is from the beat its note is written
+   * on, in beats; absent on it. Negative before it: a grace note played ahead of
+   * its bar is still in that bar's key.
+   */
+  offBeat?: number;
   /** -> TrackMeta.id (the part this note belongs to). */
   track: string;
   /** Melodic line within a track (an independent axis from `track`). */

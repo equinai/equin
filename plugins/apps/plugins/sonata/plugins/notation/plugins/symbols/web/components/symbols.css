@@ -1,6 +1,0 @@
-/* Sentences, in a box that is otherwise one line (.sonata-sheet-tip). */
-.sonata-symbol-tip {
-  width: max-content;
-  max-width: 380px;
-  white-space: normal;
-}

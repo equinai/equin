@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Sheet, SheetSystem } from "../../core";
-import { declareSheetFonts } from "../internal/sheet-fonts";
+import { declareScoreFonts } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/music-font/web";
 import "./sheet-ink.css";
 
 /**
@@ -33,7 +33,7 @@ export function SheetInk({
   under?: ReactNode;
   over?: ReactNode;
 }) {
-  declareSheetFonts();
+  declareScoreFonts();
   return (
     <svg
       className="sonata-sheet-ink"

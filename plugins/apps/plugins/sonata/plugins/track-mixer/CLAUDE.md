@@ -205,6 +205,7 @@ plus a per-song reset.
     - `apps/sonata/notation`
     - `apps/sonata/piano-keyboard`
     - `apps/sonata/piano-roll`
+    - `apps/sonata/piano-roll/marks`
     - `apps/sonata/rich/chord-mode`
     - `apps/sonata/rich/rhythm-controls`
 

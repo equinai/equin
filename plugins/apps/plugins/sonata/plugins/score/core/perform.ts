@@ -11,12 +11,15 @@ import type { Note, Score } from "./types";
 function strikesOf({ strikes, ...note }: Note): Note[] {
   if (strikes === undefined) return [note];
   const { spelling, ...unspelled } = note;
+  const asWritten = strikes.findIndex((s) => s.semitones === 0);
   return strikes.map(({ after, duration, semitones }, i) => ({
     ...(semitones === 0 ? note : unspelled),
     id: i === 0 ? note.id : `${note.id}~${i}`,
     pitch: note.pitch + semitones,
     start: note.start + after,
     duration,
+    ...(after !== 0 ? { offBeat: after } : {}),
+    ...(semitones === 0 && i > asWritten ? { restrike: true } : {}),
   }));
 }
 

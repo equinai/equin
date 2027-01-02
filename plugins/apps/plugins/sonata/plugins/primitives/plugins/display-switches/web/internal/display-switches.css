@@ -1,0 +1,32 @@
+.sonata-display-switch-picture {
+  flex: none;
+  overflow: hidden;
+  width: 42px;
+  height: 32px;
+  border-radius: 7px;
+  opacity: 0.5;
+  filter: saturate(0.3);
+  transition:
+    opacity 0.2s,
+    filter 0.2s;
+}
+/* The displays' own grounds and inks, whatever the theme. */
+.sonata-display-switch-picture[data-ground="paper"] {
+  background: #fff;
+  color: #0d0c0f;
+}
+.sonata-display-switch-picture[data-ground="night"] {
+  background: #0d0d13;
+  color: #f1efea;
+}
+.sonata-display-switch-picture[data-on] {
+  opacity: 1;
+  filter: none;
+}
+/* As tall as the picture beside it. */
+.sonata-display-switch-name {
+  min-height: 32px;
+}
+.sonata-display-switches[data-off] {
+  opacity: 0.4;
+}

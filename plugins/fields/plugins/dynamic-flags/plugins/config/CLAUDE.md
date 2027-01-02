@@ -25,6 +25,7 @@ their raw names.
   - Slots: `DynamicFlags.Options`
   - Slot contributors:
     - `DynamicFlags.Options` ← `apps.sonata.notation`
+    - `DynamicFlags.Options` ← `apps.sonata.piano-roll.marks`
     - `DynamicFlags.Options` ← `conversations.model-provider`
     - `DynamicFlags.Options` ← `fields.dynamic-flags.config`
   - Contributes:
@@ -57,6 +58,7 @@ their raw names.
 - Cross-plugin:
   - Imported by:
     - `apps/sonata/notation`
+    - `apps/sonata/piano-roll/marks`
     - `conversations/model-provider`
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/dynamic-flags-control.tsx` (debt)

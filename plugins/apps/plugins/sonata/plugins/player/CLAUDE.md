@@ -175,6 +175,7 @@ the scope, so the player cannot import the shell).
     - `apps/sonata/mini-player`
     - `apps/sonata/notation`
     - `apps/sonata/piano-roll`
+    - `apps/sonata/piano-roll/marks`
     - `apps/sonata/progress/loop`
     - `apps/sonata/progress/scrubber`
     - `apps/sonata/shell`
