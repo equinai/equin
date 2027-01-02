@@ -57,7 +57,7 @@ export type YouTubePlayerState =
       channel: string | null;
       /** For a playlist, where it is; `null` for a single video. */
       playlist: YouTubePlaylistPosition | null;
-      /** Playing, or buffering on the way to playing. */
+      /** Playing, or asked to and on the way to it (see `isPlaying`). */
       playing: boolean;
       /**
        * This video has played at least once since it loaded — so the iframe
@@ -122,7 +122,11 @@ export interface YouTubePlayerController {
    */
   play(): void;
   pause(): void;
-  /** Playing, or buffering on the way to playing. `false` before ready. */
+  /**
+   * Playing, or on the way to it: `true` from `play()` and `false` from
+   * `pause()` on, without waiting for YouTube to report it. `false` before
+   * ready.
+   */
   readonly isPlaying: boolean;
   /** Strictly playing: media time is advancing (not buffering, not paused). */
   readonly isAdvancing: boolean;
@@ -229,10 +233,20 @@ interface Attached {
   readyAnnounced: boolean;
   playingAnnounced: boolean;
   error: number | null;
-  /** Playing, or buffering on the way to playing (what the UI shows). */
-  playing: boolean;
-  /** Strictly PLAYING: media time is advancing. */
-  advancing: boolean;
+  /**
+   * Whether the video was last asked to play (a play, an autoplay load) or not
+   * to (a pause, a cue). Kept apart from `reported` because YouTube does not
+   * answer every command: a pause sent while it buffers stops the video, but
+   * PAUSED is reported only once the buffer fills — never, if it does not. A
+   * video asked to play is also starting: a seek is then a plain `seekTo`,
+   * never a re-cue (which would stop it).
+   */
+  asked: boolean;
+  /**
+   * The last state code the player reported, `null` while it has said nothing
+   * since the last load or play: what it said before is not an answer to it.
+   */
+  reported: number | null;
   /**
    * A cue sent and not yet reported (CUED). The iframe applies a cue whenever
    * it lands, so a command sent meanwhile can be undone by it (a play landing
@@ -240,10 +254,8 @@ interface Attached {
    * HELD in `held` until the cue is reported, then sent in order.
    */
   cueInFlight: boolean;
-  /** A play was sent and not paused since: the video is starting, so a seek is a plain `seekTo`, never a re-cue (which would stop it). */
-  playSent: boolean;
-  /** The start time of the last cue sent. */
-  cuedAt: number;
+  /** The start time the video was cued at, `null` when it was loaded to play by itself. */
+  cuedAt: number | null;
   /** What the unstarted video was asked while a cue was in flight: a time to cue (null: none) and whether to play. */
   held: { seconds: number | null; play: boolean } | null;
   /** Last distinct raw `getCurrentTime()`, the media time it stands for, and when it was seen. */
@@ -341,6 +353,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
         },
         onStateChange: (event) => this.onStateChange(event.data),
         onError: (event) => this.onError(event.data),
+        onAutoplayBlocked: () => this.onAutoplayBlocked(),
         onPlaybackRateChange: (event) => {
           this.rearm();
           this.settleRate(event.data);
@@ -360,11 +373,10 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       readyAnnounced: false,
       playingAnnounced: false,
       error: null,
-      playing: false,
-      advancing: false,
+      asked: false,
+      reported: null,
       cueInFlight: false,
-      playSent: false,
-      cuedAt: 0,
+      cuedAt: null,
       held: null,
       anchor: null,
     };
@@ -388,11 +400,11 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   // ── controller API ─────────────────────────────────────────────────────────
 
   get isPlaying(): boolean {
-    return this.attached?.playing ?? false;
+    return this.attached !== null && playingOf(this.attached);
   }
 
   get isAdvancing(): boolean {
-    return this.attached?.advancing ?? false;
+    return this.attached !== null && advancingOf(this.attached);
   }
 
   play(): void {
@@ -400,26 +412,22 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     const loop = this.source?.loop ?? null;
     if (this.pass === null && loop !== null) {
       const t = this.mediaTime(a);
-      if (t < loop.start || t >= loop.end - BOUNDARY_EPSILON_S) {
+      // Ended counts as outside: a loop end rounded past the video's own.
+      if (
+        a.reported === a.codes.ENDED ||
+        t < loop.start ||
+        t >= loop.end - BOUNDARY_EPSILON_S
+      ) {
         this.seekPlayer(a, loop.start);
       }
     }
-    // An unstarted video with a cue in flight plays once the cue lands: a
-    // play sent now can be undone by it (the video lands cued, not playing).
-    if (a.cueInFlight && this.unstarted(a)) {
-      a.held = { seconds: a.held?.seconds ?? null, play: true };
-      return;
-    }
-    a.playSent = true;
-    a.player.playVideo();
+    this.start(a);
   }
 
   pause(): void {
     const a = this.requireReady("pause");
     this.clearBoundary();
-    if (a.held !== null) a.held = { ...a.held, play: false };
-    a.playSent = false;
-    a.player.pauseVideo();
+    this.stop(a);
   }
 
   playRange(start: number, end: number): void {
@@ -429,7 +437,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     }
     this.pass = { start, end };
     this.seekPlayer(a, start);
-    a.player.playVideo();
+    this.start(a);
   }
 
   seek(seconds: number): void {
@@ -469,11 +477,11 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   }
 
   next(): void {
-    this.requirePlaylist("next").player.nextVideo();
+    this.navigate(this.requirePlaylist("next"), (p) => p.nextVideo());
   }
 
   previous(): void {
-    this.requirePlaylist("previous").player.previousVideo();
+    this.navigate(this.requirePlaylist("previous"), (p) => p.previousVideo());
   }
 
   playAt(index: number): void {
@@ -484,7 +492,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
         `playAt(${index}): the playlist has ${ids.length} entries`,
       );
     }
-    a.player.playVideoAt(index);
+    this.navigate(a, (p) => p.playVideoAt(index));
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -517,10 +525,68 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   }
 
   /**
-   * A playlist entry is about to change it under the controller: the next one
-   * plays (whatever the iframe reports on the way), and the pass and loop
-   * timer of the entry leaving go with it.
+   * Ask the video to play — every play goes through here, as every pause goes
+   * through `stop`. An unstarted video with a cue in flight plays once the cue
+   * lands: a play sent now can be undone by it (the video lands cued, not
+   * playing).
    */
+  private start(a: Attached): void {
+    if (a.cueInFlight && this.unstarted(a)) {
+      a.held = { seconds: a.held?.seconds ?? null, play: true };
+      this.publish();
+      return;
+    }
+    this.pin(a);
+    a.asked = true;
+    if (!advancingOf(a)) a.reported = null;
+    a.player.playVideo();
+    // Played again before a pause was even reported: the pause took the timer.
+    if (advancingOf(a)) this.rearm();
+    this.publish();
+  }
+
+  /** Ask the video not to play. It counts as stopped from here on, whenever YouTube says so. */
+  private stop(a: Attached): void {
+    if (a.held !== null) a.held = { ...a.held, play: false };
+    this.pin(a);
+    a.asked = false;
+    a.player.pauseVideo();
+    this.publish();
+  }
+
+  /**
+   * Move a playlist to another entry, which plays (whatever the iframe reports
+   * on the way): the pass and loop timer of the entry leaving go with it.
+   */
+  private navigate(a: Attached, send: (player: YTPlayer) => void): void {
+    this.clearBoundary();
+    this.pass = null;
+    a.held = null;
+    this.pin(a);
+    a.asked = true;
+    a.reported = null;
+    send(a.player);
+    this.publish();
+  }
+
+  /**
+   * Fix the media time as of now, before `asked` or `reported` changes whether
+   * it advances — so a resume does not extrapolate across the pause.
+   */
+  private pin(a: Attached): void {
+    const media = this.mediaTime(a);
+    if (a.anchor !== null) {
+      a.anchor = { raw: a.anchor.raw, media, wall: performance.now() };
+    }
+  }
+
+  /** Tell every follower what the player does now. */
+  private publish(): void {
+    this.emit();
+    this.readPlayhead();
+    this.syncFrames();
+  }
+
   private requirePlaylist(method: string): Attached {
     const a = this.requireReady(method);
     if (a.media?.kind !== "playlist") {
@@ -529,10 +595,6 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       );
     }
     if (a.playlist === null) throw new YouTubePlayerNotReadyError(method);
-    this.clearBoundary();
-    this.pass = null;
-    a.held = null;
-    a.playSent = true;
     return a;
   }
 
@@ -543,13 +605,20 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     a.media = media;
     a.playlist = null;
     this.resetVideo(a, media.kind === "video" ? media.videoId : null);
-    a.playing = false;
-    a.advancing = false;
+    a.reported = null;
+    a.asked = source.autoplay;
     a.held = null;
-    a.playSent = false;
     const startSeconds = source.loop?.start ?? 0;
+    // Until the iframe reports a new time, the start is the time: what it
+    // still answers is where the video before was.
+    a.anchor = {
+      raw: a.player.getCurrentTime(),
+      media: startSeconds,
+      wall: performance.now(),
+    };
     if (source.autoplay) {
       a.cueInFlight = false;
+      a.cuedAt = null;
       if (media.kind === "video") {
         a.player.loadVideoById({ videoId: media.videoId, startSeconds });
       } else a.player.loadPlaylist(playlistRequest(media, media.index, 0));
@@ -619,7 +688,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   /** The loop moved on the same video: bring the playhead into it if needed. */
   private applyLoopChange(a: Attached): void {
     const loop = this.source?.loop ?? null;
-    if (this.pass === null && loop !== null && a.playing) {
+    if (this.pass === null && loop !== null && playingOf(a)) {
       const t = this.mediaTime(a);
       if (t < loop.start || t >= loop.end) {
         this.seekPlayer(a, loop.start);
@@ -635,19 +704,15 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     const { codes } = a;
     this.clearBoundary();
     this.follow(a);
-    // Pin the time as of now under the OLD state before `advancing` flips, so
-    // a resume does not extrapolate across the pause.
-    const pinned = this.mediaTime(a);
-    if (a.anchor !== null) {
-      a.anchor = { raw: a.anchor.raw, media: pinned, wall: performance.now() };
-    }
-    // A play of a cued video can pass UNSTARTED again after BUFFERING on its
-    // way to PLAYING: still starting, not a stop.
-    a.playing =
-      code === codes.PLAYING ||
-      code === codes.BUFFERING ||
-      (code === codes.UNSTARTED && a.playSent);
-    a.advancing = code === codes.PLAYING;
+    this.pin(a);
+    a.reported = code;
+    // YouTube's own word on whether the video is to play: PLAYING (the viewer
+    // pressed its button, say) and the CUED of a cue, which undoes any play
+    // before it (after an autoplay load it is about the video before).
+    // Not PAUSED: it can be the answer to a pause a later play has overridden,
+    // or about the video before a load.
+    if (code === codes.PLAYING) a.asked = true;
+    else if (code === codes.CUED && a.cuedAt !== null) a.asked = false;
     this.refreshDuration(a);
     if (a.cueInFlight && code !== codes.UNSTARTED) {
       a.cueInFlight = false;
@@ -661,7 +726,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
         this.callbacks().onPlaying?.();
       }
       this.armFrom(a, this.mediaTime(a));
-    } else if (code === codes.ENDED && this.activeRange() !== null) {
+    } else if (code === codes.ENDED && a.asked && this.activeRange() !== null) {
       // The video ended before the boundary did (a loop end rounded past the
       // duration): treat it as the boundary.
       this.boundaryReached(a);
@@ -669,9 +734,16 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
 
     const name = STATE_NAMES[code];
     if (name !== undefined) this.callbacks().onStateChange?.(name);
-    this.emit();
-    this.readPlayhead();
-    this.syncFrames();
+    this.publish();
+  }
+
+  /** The browser refused to start the video by itself: it waits for a play. */
+  private onAutoplayBlocked(): void {
+    const a = this.attached;
+    if (a === null || !a.ready) return;
+    this.pin(a);
+    a.asked = false;
+    this.publish();
   }
 
   private onError(code: number): void {
@@ -680,8 +752,9 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     this.clearBoundary();
     this.follow(a);
     a.error = code;
-    a.playing = false;
-    a.advancing = false;
+    a.asked = false;
+    a.held = null;
+    a.reported = null;
     // Published first: the callback reads the error state (which video,
     // which playlist entry) from getSnapshot().
     this.emit();
@@ -789,7 +862,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       wall: performance.now(),
     };
     this.clearBoundary();
-    if (a.playing) this.armFrom(a, seconds);
+    if (playingOf(a)) this.armFrom(a, seconds);
     this.readPlayhead(seconds);
   }
 
@@ -821,35 +894,30 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     if (held === null) return;
     if (
       held.seconds !== null &&
-      Math.abs(held.seconds - a.cuedAt) > BOUNDARY_EPSILON_S
+      (a.cuedAt === null ||
+        Math.abs(held.seconds - a.cuedAt) > BOUNDARY_EPSILON_S)
     ) {
       this.cue(a, held.seconds);
       if (held.play) a.held = { seconds: null, play: true };
       return;
     }
-    if (held.play) {
-      a.playSent = true;
-      a.player.playVideo();
-    }
+    if (held.play) this.start(a);
   }
 
   /**
-   * Cued, or loaded without autoplay and not played since (the controller's
-   * own record) — and no play on its way: a video asked to play is starting,
-   * and re-cueing it would stop it.
+   * Cued, or not played since it was loaded (the controller's own record) —
+   * and no play on its way: a video asked to play is starting, and re-cueing
+   * it would stop it.
    */
   private unstarted(a: Attached): boolean {
-    if (a.playSent) return false;
-    return (
-      a.player.getPlayerState() === a.codes.CUED ||
-      (!a.playingAnnounced && !(this.source?.autoplay ?? false))
-    );
+    if (a.asked) return false;
+    return a.player.getPlayerState() === a.codes.CUED || !a.playingAnnounced;
   }
 
   private rearm(): void {
     const a = this.attached;
     this.clearBoundary();
-    if (a === null || !a.ready || !a.playing) return;
+    if (a === null || !a.ready || !playingOf(a)) return;
     this.armFrom(a, this.mediaTime(a));
   }
 
@@ -875,7 +943,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   private onBoundaryTimer(): void {
     const a = this.attached;
     const range = this.activeRange();
-    if (a === null || range === null || !a.playing) return;
+    if (a === null || range === null || !playingOf(a)) return;
     const t = this.mediaTime(a);
     if (t >= range.end - BOUNDARY_EPSILON_S) this.boundaryReached(a);
     // Not there yet (a stall the player did not report): set a new timer.
@@ -886,11 +954,11 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     this.pass = null;
     const loop = this.source?.loop ?? null;
     if (loop === null) {
-      a.player.pauseVideo();
+      this.stop(a);
       return;
     }
     this.seekPlayer(a, loop.start);
-    a.player.playVideo();
+    this.start(a);
   }
 
   /** The current media time: the player's last report, extrapolated while advancing. */
@@ -900,7 +968,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
     if (a.anchor === null || a.anchor.raw !== raw) {
       a.anchor = { raw, media: raw, wall: now };
     }
-    if (!a.advancing) return a.anchor.media;
+    if (!advancingOf(a)) return a.anchor.media;
     const rate = a.player.getPlaybackRate() || 1;
     const ahead = Math.min(
       MAX_EXTRAPOLATION_S,
@@ -949,7 +1017,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       prev.title === a.title &&
       prev.channel === a.channel &&
       prev.playlist === playlist &&
-      prev.playing === a.playing &&
+      prev.playing === playingOf(a) &&
       prev.started === a.playingAnnounced &&
       prev.duration === a.duration
     ) {
@@ -961,7 +1029,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       title: a.title,
       channel: a.channel,
       playlist,
-      playing: a.playing,
+      playing: playingOf(a),
       started: a.playingAnnounced,
       duration: a.duration,
     };
@@ -1001,8 +1069,7 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
   }
 
   private syncFrames(): void {
-    const want =
-      this.playheadListeners.size > 0 && (this.attached?.advancing ?? false);
+    const want = this.playheadListeners.size > 0 && this.isAdvancing;
     if (want && this.frame === null) {
       const tick = () => {
         this.readPlayhead();
@@ -1020,6 +1087,28 @@ export class YouTubePlayerControllerImpl implements YouTubePlayerController {
       this.frame = null;
     }
   }
+}
+
+/**
+ * Playing, or on the way to it: asked to, and not reported at rest since.
+ * Derived on every read from what was asked and what was reported, never
+ * stored: a play or a pause counts at once, and a state YouTube reports on the
+ * way (BUFFERING, UNSTARTED) says nothing of its own about whether the video
+ * is to play. A play held behind a cue is asked like any other.
+ */
+function playingOf({ asked, held, reported, codes }: Attached): boolean {
+  if (held?.play === true) return true;
+  return (
+    asked &&
+    reported !== codes.PAUSED &&
+    reported !== codes.ENDED &&
+    reported !== codes.CUED
+  );
+}
+
+/** Strictly PLAYING: media time is advancing. */
+function advancingOf(a: Attached): boolean {
+  return playingOf(a) && a.reported === a.codes.PLAYING;
 }
 
 function playlistRequest(

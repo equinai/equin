@@ -44,13 +44,21 @@ export function usePianoFollow({
 
   useEffect(() => {
     if (!enabled || round === null) return;
+    // From its first sound on: a song still loading is already `isPlaying`.
+    // Buffering counts (every loop wrap passes through it), so a box is struck
+    // once, not again when the sound is back.
+    const sounds = () => {
+      const s = player.getSnapshot();
+      return s.kind === "ready" && s.started && s.playing;
+    };
     lastRef.current = null;
     const onPlayhead = () => {
       const t = player.getPlayhead();
       // The playhead also moves while the song is not playing — the video
-      // cued at the loop's start on open, a seek while paused. Only a playing
-      // song enters a box; the one under the playhead is struck on resume.
-      if (t === null || !player.isPlaying) {
+      // cued at the loop's start on open, a seek while paused, the next song
+      // still loading. Only a song that sounds enters a box; the one under the
+      // playhead is struck on resume.
+      if (t === null || !sounds()) {
         lastRef.current = null;
         return;
       }
@@ -63,16 +71,16 @@ export function usePianoFollow({
         onStrike(box, Math.max(0, box.endSec - t));
       }
     };
-    // Paused, buffering or gone: the piano stops with the song, and the box
-    // under the playhead is struck again when it resumes.
-    let wasPlaying = player.isPlaying;
+    // Paused or gone: the piano stops with the song, and the box under the
+    // playhead is struck again when it resumes.
+    let wasSounding = sounds();
     const onState = () => {
-      const playing = player.isPlaying;
-      if (wasPlaying && !playing) {
+      const sounding = sounds();
+      if (wasSounding && !sounding) {
         lastRef.current = null;
         onSilence();
       }
-      wasPlaying = playing;
+      wasSounding = sounding;
     };
     const offPlayhead = player.subscribePlayhead(onPlayhead);
     const offState = player.subscribe(onState);

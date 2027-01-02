@@ -105,6 +105,8 @@ export interface YTPlayerOptions {
     onStateChange?: (event: YTNumberEvent) => void;
     onError?: (event: YTNumberEvent) => void;
     onPlaybackRateChange?: (event: YTNumberEvent) => void;
+    /** The browser refused to start the video without the viewer's gesture. */
+    onAutoplayBlocked?: (event: YTPlayerEvent) => void;
   };
 }
 

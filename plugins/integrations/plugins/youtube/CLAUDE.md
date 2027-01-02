@@ -53,10 +53,18 @@ playing), `playRange(start, end)`, `seek(seconds)`, `getCurrentTime()`,
   play of the unstarted video is HELD, and sent in order when the cue is
   reported: a re-cue at the new time first (if it moved), then `playVideo`.
   A player that becomes ready mid-song (seek + play at once) relies on this.
-- **A video asked to play is starting.** From a `play()` until a `pause()` a
-  seek is a plain `seekTo` (a re-cue would stop it), and an UNSTARTED the
-  iframe reports on the way (cued → buffering → unstarted → playing) still
-  counts as `isPlaying` — not a stop a follower would act on.
+- **`isPlaying` is what was asked, unless YouTube reports the video at rest.**
+  Derived on every read from two facts, never stored: the last thing asked (a
+  play or an autoplay load; a pause or a cue) and the last state reported since.
+  A play (held behind a cue, too) and a pause count at once, because YouTube does not always answer one: sent while
+  it buffers, it stops the video, but PAUSED is reported only once the buffer
+  fills (~0.5 s, or never on a stall). Read from the reports alone, the button
+  kept saying Pause and every later press sent another pause. BUFFERING and
+  UNSTARTED say nothing of their own (cued → buffering → unstarted → playing
+  is one start), so a video asked to play counts as playing through them, and
+  a seek of it is a plain `seekTo` (a re-cue would stop it). A PLAYING nobody
+  asked for (YouTube's own bar) counts as asked; an autoplay the browser
+  refused as not — known only from the API's `onAutoplayBlocked`.
 - **No rates before the first play.** `getAvailablePlaybackRates()` answers
   `undefined` until the video has played; a `setPlaybackRate` then is HELD and
   sent (snapped) when the video first reaches PLAYING, its promise resolving
