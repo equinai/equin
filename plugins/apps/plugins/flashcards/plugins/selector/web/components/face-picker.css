@@ -1,16 +1,10 @@
 /* What a card shows, what is recalled and what the answer draws (the
    prototype's .pair and its .chip): a label per row, then its faces as pills. */
 
-.fc-faces {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 8px 10px;
-  align-items: center;
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-.fc-faces-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-faces { font-size: 13px; color: var(--muted-foreground); }
+/* The labels share one width, so every row's pills start on one line. */
+.fc-faces-label { flex: none; width: 104px; }
+.fc-faces-chips { flex: 1; min-width: 0; }
 /* A face (.chip): a pill on the card, ink-filled while picked. */
 .fc-faces-chips [aria-pressed] {
   height: 34px;

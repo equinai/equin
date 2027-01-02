@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import type { DeckField } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
+import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { ToggleChip } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { pressFace, type Direction, type Side } from "./face-press";
 import "./face-picker.css";
@@ -36,7 +38,7 @@ export function FacePicker({
 }): ReactElement {
   const current = { show, recall };
   return (
-    <div className="fc-faces">
+    <Stack gap="sm" className="fc-faces">
       {SIDES.map(({ side, label }) => (
         <FaceRow key={side} label={label}>
           {faces.map((f) => {
@@ -86,7 +88,7 @@ export function FacePicker({
           );
         })}
       </FaceRow>
-    </div>
+    </Stack>
   );
 }
 
@@ -98,9 +100,11 @@ function FaceRow({
   children: ReactNode;
 }): ReactElement {
   return (
-    <>
+    <Stack direction="row" gap="smd" align="center">
       <span className="fc-faces-label">{label}</span>
-      <div className="fc-faces-chips">{children}</div>
-    </>
+      <Cluster gap="xsm" className="fc-faces-chips">
+        {children}
+      </Cluster>
+    </Stack>
   );
 }

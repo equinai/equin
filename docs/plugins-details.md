@@ -8333,16 +8333,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `roundPane.Actions`
             - Slot contributors: `roundPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-round"
-            - Uses: 35 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
+            - Uses: 38 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
               - `primitives/pane` ×6
               - `apps/flashcards/ask` ×4
               - `apps/flashcards/decks` ×4
               - `apps/flashcards/selector` ×4
               - `primitives/css/ui-kit` ×3
               - `network/live/live-state` ×2
+              - `primitives/hover-reveal` ×2
               - `infra/endpoints.useEndpointMutation`
               - `network/live.useLive`
               - `primitives/css/center.Center`
+              - `primitives/css/grid.Grid`
               - `primitives/css/halo.Halo`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
@@ -8377,24 +8379,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/components/round.css` (local-part)
         - **`selector`** — What a Flashcards round asks, picked on a deck — one control for home's deck card and the round's settings pane: DeckSelector (the section tree as tri-state boxes, each section with its card count and known bar, any of them at once; then the kind's Show / Recall faces as chips, every press a direction; above the tree the deck's presets as chips — a selection saved under a name with its known share, pressed to pick it again, the one the selection is filled, and Save as preset for a selection that is none) and RoundSizeStepper (cards per round), each choice saved on the deck as it is made; and the deck reads both screens share (useDecks, useDeckDetail: a deck's sections, placements, progress and presets, live; presetOf: the preset a selection is).
           - Web:
-            - Uses:
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/selector/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/selector/REFERENCE.md)
+              - `apps/flashcards/generate` ×3
+              - `primitives/css/ui-kit` ×2
+              - `primitives/hover-reveal` ×2
+              - `primitives/virtual-rows/row-fold` ×2
               - `apps/flashcards/decks.useFieldTypeParts`
-              - `apps/flashcards/generate.GenerateMore`
-              - `apps/flashcards/generate.GenerationRow`
-              - `apps/flashcards/generate.useGenerations`
               - `infra/endpoints.useEndpointMutation`
               - `network/live.useLive`
+              - `primitives/css/cluster.Cluster`
               - `primitives/css/meter.Meter`
               - `primitives/css/number-stepper.NumberStepper`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/spacing.Stack`
               - `primitives/css/toggle-chip.ToggleChip`
-              - `primitives/css/ui-kit.cn`
-              - `primitives/css/ui-kit.Input`
-              - `primitives/hover-reveal.hoverRevealClass`
-              - `primitives/hover-reveal.useHoverReveal`
               - `primitives/icon-button.IconButton`
-              - `primitives/virtual-rows/row-fold.RowFoldColumn`
-              - `primitives/virtual-rows/row-fold.RowFoldTriggerProps`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
             - Exports (types):
@@ -64965,8 +64964,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ClusterProps`
             - Exports (values): `Cluster`
           - Cross-plugin:
-            - Imported by: 89 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
-              - `apps` ×40
+            - Imported by: 90 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
+              - `apps` ×41
               - `conversations` ×12
               - `debug` ×12
               - `primitives` ×8
@@ -65252,8 +65251,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Grid`
               - `gridFullRowClass`
           - Cross-plugin:
-            - Imported by: 51 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
-              - `apps` ×22
+            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
+              - `apps` ×23
               - `primitives` ×9
               - `conversations` ×4
               - `debug` ×4
@@ -66085,8 +66084,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 546 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×149
+            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×150
               - `conversations` ×87
               - `primitives` ×63
               - `debug` ×39
@@ -70618,8 +70617,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hoverRevealTargetWithGroupFocus`
           - `useHoverReveal`
       - Cross-plugin:
-        - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
-          - `apps` ×19
+        - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
+          - `apps` ×20
           - `primitives` ×10
           - `page` ×9
           - `ui` ×4

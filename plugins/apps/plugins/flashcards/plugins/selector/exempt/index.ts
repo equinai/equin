@@ -28,16 +28,13 @@ export default [
     part: "FacePicker",
     tried: [
       {
-        part: "primitives/css/grid",
-        fits: "task-1797258516-nq70lu",
-      },
-      {
-        part: "primitives/css/cluster",
-        fits: "task-1797258516-nq70lu",
+        part: "primitives/css/toggle-chip",
+        lacks:
+          "a chip box a theme can size (34px tall, 12px in, a 1.5px line, the card's fill at rest): only a DataView's quick filter reads such tokens (task-1798847140-03mgan)",
       },
     ],
     reason:
-      "The Show / Recall rows (prototype proto-1796941087-qzib19, .pair): a two-column grid of a side's label and its face pills, set 16px under the section tree — a labelled chip grid no shared part draws.",
+      "The Show / Recall faces (prototype proto-1796941087-qzib19, .chip): ToggleChips in the prototype's pill — its height, padding, line and resting fill. Their rows are Stack and Cluster.",
   },
   {
     rule: "surface-parts:no-spacing-in-feature-css",
@@ -46,15 +43,17 @@ export default [
     part: "PresetBar",
     tried: [
       {
-        part: "primitives/css/cluster",
-        fits: "task-1797258519-67zi46",
+        part: "primitives/css/ui-kit",
+        lacks:
+          "one pill holding a main press and small round icon buttons: ButtonGroup's pill is separate segments, each with its own fill and hover and a seam between them (task-1798847140-03mgan)",
       },
       {
-        part: "primitives/css/ui-kit",
-        fits: "task-1797258519-67zi46",
+        part: "primitives/css/badge",
+        lacks:
+          "buttons inside the chip: its trailing slot holds a graphic, and the whole chip is one press (task-1798847140-03mgan)",
       },
     ],
     reason:
-      "The presets row (prototype proto-1796941087-qzib19, .presets / .preset): pills of two buttons (apply with its known share, delete), a dashed Save pill and the name field that replaces it, 12px above the section tree — a chip no shared part draws.",
+      "A preset (prototype proto-1796941087-qzib19, .preset): one pill with its apply press, its known share, an update shown on hover and a delete; the dashed Save pill and the name field that replaces it share its box. Their row is a Cluster.",
   },
 ] satisfies Exemptions;

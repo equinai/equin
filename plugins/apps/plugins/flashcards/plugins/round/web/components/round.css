@@ -132,9 +132,9 @@
 .fc-card-deck b { width: 9px; height: 9px; border-radius: 3px; background: var(--meter-fill); }
 .fc-card-section { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fc-card-dir { margin-left: auto; flex: none; }
-/* Hide the answer: the card's top-right corner, shown while the card is
-   hovered (or the button focused, or always on a touch screen) — a reveal
-   clicked by mistake is taken back. The meta line leaves it room. */
+/* Hide the answer: the card's top-right corner, revealed on the card's hover
+   (hover-reveal) — a reveal clicked by mistake is taken back. The meta line
+   leaves it room. */
 .fc-card[data-hideable] .fc-card-meta { right: 60px; }
 .fc-card-hide {
   position: absolute;
@@ -142,12 +142,7 @@
   right: 14px;
   width: 34px;
   height: 34px;
-  opacity: 0;
-  transition: opacity 0.15s;
 }
-.fc-card:hover .fc-card-hide,
-.fc-card-hide:focus-visible { opacity: 1; }
-@media (hover: none) { .fc-card-hide { opacity: 1; } }
 @keyframes fc-card-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
 
 /* .ans: the recalled face under a dashed rule, then the other faces small */
@@ -174,8 +169,7 @@
 }
 
 /* .answers / .ab */
-.fc-answers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 16px; }
-.fc-answers[data-one] { grid-template-columns: 1fr; }
+.fc-answers { margin-top: 16px; }
 .fc-ab {
   height: 64px;
   border-radius: 16px;
@@ -335,7 +329,7 @@
 }
 .fc-next { margin-top: 26px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .fc-next-head { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.fc-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(520px, 100%); }
+.fc-modes { width: min(520px, 100%); }
 /* .mode */
 .fc-mode.fc-mode {
   position: relative;

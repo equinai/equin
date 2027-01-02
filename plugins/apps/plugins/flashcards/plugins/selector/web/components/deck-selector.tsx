@@ -11,6 +11,7 @@ import { useFieldTypeParts } from "@plugins/apps/plugins/flashcards/plugins/deck
 import type { DeckProgress } from "@plugins/apps/plugins/flashcards/plugins/memory/core";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { NumberStepper } from "@plugins/primitives/plugins/css/plugins/number-stepper/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { DeckRow, NodeRow } from "../internal/deck-reads";
 import { FacePicker } from "./face-picker";
@@ -75,26 +76,28 @@ export function DeckSelector({
 }): ReactElement {
   const save = useDeckSettingsSave(deck.id);
   return (
-    <>
-      <PresetBar
-        deckId={deck.id}
-        nodes={nodes}
-        picked={picked}
-        presets={presets}
-        onPick={(next) => save({ pickedNodeIds: [...next] as NodeId[] })}
-      />
-      <SectionPicker
-        fields={deck.fields}
-        nodes={nodes}
-        picked={picked}
-        progress={progress}
-        generations={generations}
-        examples={examples}
-        scrolls={scrollSections}
-        onPick={(next) => save({ pickedNodeIds: [...next] as NodeId[] })}
-      />
+    <Stack gap="lg">
+      <Stack gap="md">
+        <PresetBar
+          deckId={deck.id}
+          nodes={nodes}
+          picked={picked}
+          presets={presets}
+          onPick={(next) => save({ pickedNodeIds: [...next] as NodeId[] })}
+        />
+        <SectionPicker
+          fields={deck.fields}
+          nodes={nodes}
+          picked={picked}
+          progress={progress}
+          generations={generations}
+          examples={examples}
+          scrolls={scrollSections}
+          onPick={(next) => save({ pickedNodeIds: [...next] as NodeId[] })}
+        />
+      </Stack>
       <DeckFaces deck={deck} onSave={save} />
-    </>
+    </Stack>
   );
 }
 

@@ -39,8 +39,13 @@ import type {
 } from "@plugins/apps/plugins/flashcards/plugins/selector/web";
 import { useMediaQuery } from "@plugins/primitives/plugins/dom/plugins/render-mode/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Halo } from "@plugins/primitives/plugins/css/plugins/halo/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  hoverRevealGroup,
+  hoverRevealTarget,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { linkProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { PLAIN_GESTURE } from "@plugins/primitives/plugins/link-gesture/core";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
@@ -434,7 +439,7 @@ export function StudyScreen({
                   onAsk={toggleAsk}
                 />
                 {revealed ? (
-                  <div className="fc-answers">
+                  <Grid cols={3} gap="smd" className="fc-answers">
                     {OFFERED_ANSWERS.map((a) => (
                       <button
                         key={a}
@@ -448,9 +453,9 @@ export function StudyScreen({
                         <small>{rest(a)}</small>
                       </button>
                     ))}
-                  </div>
+                  </Grid>
                 ) : (
-                  <div className="fc-answers" data-one="">
+                  <Grid cols={1} className="fc-answers">
                     <button
                       type="button"
                       className="fc-ab"
@@ -459,7 +464,7 @@ export function StudyScreen({
                     >
                       Show answer
                     </button>
-                  </div>
+                  </Grid>
                 )}
               </>
             )}
@@ -538,7 +543,7 @@ function LookBack({
         asking={false}
         onAsk={null}
       />
-      <div className="fc-answers">
+      <Grid cols={3} gap="smd" className="fc-answers">
         {OFFERED_ANSWERS.map((a) => {
           const given = a === looked.answer;
           return (
@@ -565,7 +570,7 @@ function LookBack({
             </button>
           );
         })}
-      </div>
+      </Grid>
     </>
   );
 }
@@ -625,7 +630,7 @@ function CardView({
     // answer button are its keyboard and button forms.
     <div
       ref={ref}
-      className="fc-card"
+      className={cn("fc-card", hoverRevealGroup)}
       data-revealed={revealed ? "" : undefined}
       data-turned={turned ? "" : undefined}
       data-hideable={revealed && onHide !== null ? "" : undefined}
@@ -651,10 +656,11 @@ function CardView({
         </div>
       ) : null}
       {shown && onHide !== null ? (
-        // Shown on hover: a reveal clicked by mistake is taken back.
+        // Shown on hover, keyboard focus or touch: a reveal clicked by mistake
+        // is taken back.
         <button
           type="button"
-          className="fc-icon-btn fc-card-hide"
+          className={cn("fc-icon-btn fc-card-hide", hoverRevealTarget)}
           aria-label="Hide the answer"
           title="Hide the answer"
           onClick={onHide}

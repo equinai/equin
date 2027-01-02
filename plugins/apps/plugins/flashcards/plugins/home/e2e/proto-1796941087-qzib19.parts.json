@@ -2,6 +2,10 @@
   "proto": "proto-1796941087-qzib19",
   "seeds": [
     {
+      "module": "plugins/apps/plugins/flashcards/plugins/cards/e2e/cards-memory-seed.ts",
+      "note": "every home state draws the Toki Pona deck's known share, open or closed: the deck's memory as the mock remembers it, whatever the last cards or round run left"
+    },
+    {
       "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
       "scenes": [
         "home-toki",
@@ -284,7 +288,7 @@
         "color",
         "gap"
       ],
-      "note": "Its children are not compared: the row's last child is the known percentage, right-aligned, whose width is the sample's (the mock's 55%, the app's 0% on a fresh deck); the caret, box, count and percentage are compared by their own entries."
+      "note": "Its children are not compared: the row's last child is the known percentage, right-aligned, whose width is the sample's (the mock's own count of cards, the app's deck's); the caret, box, count and percentage are compared by their own entries."
     },
     {
       "scene": "home-toki",
@@ -1434,7 +1438,7 @@
     {
       "scene": "home-toki",
       "mock": ".tn.kid:not(.on) .bar i",
-      "note": "an unpicked lesson's known fill: the mock's sample progress; the seeded deck knows nothing yet. The picked lessons' fill is judged (lesson bar fill)"
+      "note": "an unpicked lesson's known fill: the mock's sample progress, over its own number of cards. The picked lessons' fill is judged (lesson bar fill)"
     },
     {
       "scene": "home-ml",

@@ -1,9 +1,10 @@
 // Puts this checkout's Toki Pona deck's card memory in the state the
 // prototype's All cards scenes show (proto-1796941087-qzib19: `cards`,
 // `cards-open`, `cards-ready`, the gallery ones…): New, Ready and Resting
-// cards in the mock's mix. The cards mapping names it in its `seeds`, so
-// compare-diff runs it before each of those scenes; without it a scene shows
-// whatever the last run left (the round mapping's seed forgets the deck).
+// cards in the mock's mix. The cards mapping names it in its `seeds`, and the
+// home mapping too (its known percentages), so compare-diff runs it before
+// each of those scenes; without it a scene shows whatever the last run left
+// (the round mapping's seed forgets the deck).
 //
 // What it does, on the worktree database only (openDeployDb refuses main):
 //   1. the deck the mapping opens forgets every round (its answers and

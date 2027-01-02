@@ -122,16 +122,18 @@ screen, then each of New cards / Mix / Rehearse holding the miss.
   - Slots: `roundPane.Actions`
   - Slot contributors: `roundPane.Actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "flashcards-round"
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×6
     - `apps/flashcards/ask` ×4
     - `apps/flashcards/decks` ×4
     - `apps/flashcards/selector` ×4
     - `primitives/css/ui-kit` ×3
     - `network/live/live-state` ×2
+    - `primitives/hover-reveal` ×2
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
     - `primitives/css/center.Center`
+    - `primitives/css/grid.Grid`
     - `primitives/css/halo.Halo`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/scroll.Scroll`

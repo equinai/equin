@@ -8,6 +8,7 @@ import {
   type Preset,
 } from "@plugins/apps/plugins/flashcards/plugins/presets/core";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
+import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { cn, Input } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   hoverRevealClass,
@@ -99,7 +100,7 @@ export function PresetBar({
   };
 
   return (
-    <div className="fc-presets" role="group" aria-label="Presets">
+    <Cluster gap="xsm" role="group" aria-label="Presets">
       {presets.map((preset) => (
         <PresetChip
           key={preset.id}
@@ -170,7 +171,7 @@ export function PresetBar({
           Save as preset
         </button>
       )}
-    </div>
+    </Cluster>
   );
 }
 

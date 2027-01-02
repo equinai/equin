@@ -8,6 +8,7 @@ import {
   useDeckModel,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/web";
 import { RoundSizeStepper } from "@plugins/apps/plugins/flashcards/plugins/selector/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import {
   Button,
@@ -105,7 +106,7 @@ export function FinishScreen({ data }: { data: RoundData }): ReactElement {
             <span>Continue with</span>
             <RoundSizeStepper deck={deck} />
           </div>
-          <div className="fc-modes">
+          <Grid cols={3} gap="smd" className="fc-modes">
             {modes.map(({ mode, name, sub }) => (
               <Button
                 key={mode}
@@ -118,7 +119,7 @@ export function FinishScreen({ data }: { data: RoundData }): ReactElement {
                 <small>{sub}</small>
               </Button>
             ))}
-          </div>
+          </Grid>
           {again.length > 0 ? (
             <div className="fc-next-note">
               The {again.length} you missed are in the next round
