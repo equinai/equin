@@ -21,6 +21,7 @@ const op = (
 ): LineOp => ({
   kind,
   lane,
+  grantedAt: null,
   openWait: wait
     ? {
         kind: wait,
@@ -32,6 +33,20 @@ const op = (
 });
 
 describe("waitersAhead", () => {
+  test("a script waiting for its browser's slot is in the e2e line, a heavy one not started yet in the cpu line", () => {
+    const e2e = op("e2e", "host-grant", 1);
+    const build = op("build", "host-grant", 1);
+    const check = op("check", "host-grant", 2);
+    const browser: LineOp = {
+      ...op("script", "host-grant", 3),
+      grantedAt: at(0),
+    };
+    const heavy = op("script", "host-grant", 4);
+    const all = [e2e, build, check, browser, heavy];
+    expect(waitersAhead(browser, all)).toBe(1);
+    expect(waitersAhead(heavy, all)).toBe(2);
+  });
+
   test("counts the ops of the same line that started waiting earlier", () => {
     const a = op("build", "host-grant", 1);
     const b = op("check", "host-grant", 2);

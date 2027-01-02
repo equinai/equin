@@ -340,6 +340,7 @@ takes a `debt` exemption on the check's id.
     - `infra/git/remotes` (2 debt)
     - `infra/host-fs` (16 debt)
     - `infra/host-fs/zip` (1 debt)
+    - `infra/host/browser-slot` (0 debt)
     - `infra/host/contention` (1 debt)
     - `infra/host/duress/latch` (1 debt)
     - `infra/host/host-admission` (4 debt)

@@ -140,8 +140,9 @@ with. Two kinds:
   drives the deployed app with a browser, so it is **admitted**: one slot of
   the `e2e` pool (its queue time a `host-grant` wait), and the conversation's
   op banner reads "E2E in progress".
-- **`script`** — any other. **Recorded, and admitted only when heavy.** A
-  light script — ~98 % of runs — has no slot to wait for or hold (a one-off
+- **`script`** — any other. **Recorded; admitted before it starts when heavy,
+  and when it opens a browser.** A light script that opens none has no slot to
+  wait for or hold (a one-off
   data script must not queue behind builds) and no grant handed down — a
   `./equin check` it spawns acquires its own. It does not read as the
   conversation working either (`OP_KINDS.script.readsAsWorking: false`): it
@@ -152,6 +153,17 @@ with. Two kinds:
 
 Neither kind records a count of work done: no script reports one, and a guess
 would be worse than none.
+
+### A script that opens a browser takes an `e2e` slot then
+
+`withBrowser` asks this run for a slot before it opens a browser, wherever the
+script's file is ([`browser-slot`](../../../../../infra/plugins/host/plugins/browser-slot/CLAUDE.md)).
+The run takes one from the `e2e` pool (`ctx.withBrowserSlot`), says on stderr
+when it queues, and gives it back when the last browser closes. So a scratch
+script queues like an e2e one: 44 % of scratch runs (512 of 1,166,
+2026-12-23 → 2027-01-02) drove a browser, and six at once slowed main for 80 s.
+Its browsers' memory is charged to the run by the machine-usage sampler, as
+measured; the slot itself reserves none.
 
 ### A heavy script takes a memory share before it starts
 
@@ -180,7 +192,7 @@ investigation scripts whose author does not know either) and is not assumed
 Limits: the **first** heavy run of a script is not admitted (it is still
 charged against the window by the sampler, like every op); a script killed by
 a signal reports no peak; only the script's own process is measured, not its
-children. Numbers, alternatives and what is left open:
+children (its browsers are bounded by the `e2e` slot above). Numbers, alternatives and what is left open:
 [`research/2026-11-24-global-heavy-script-memory-admission.md`](../../../../../../research/2026-11-24-global-heavy-script-memory-admission.md).
 
 **A `script` run at darwinbg prints its tier on stderr, before and after its

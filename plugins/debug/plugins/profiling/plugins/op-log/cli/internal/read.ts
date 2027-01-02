@@ -91,14 +91,19 @@ export function readOpenWaitInLine(opId: string): {
   wait: OpenWait;
   position: LinePosition | null;
   /** Who the op is (its kind and lane), `null` until its identity is logged. */
-  op: Pick<LineOp, "kind" | "lane"> | null;
+  op: Pick<LineOp, "kind" | "lane" | "grantedAt"> | null;
 } | null {
   const states = readOpStates();
   const state = states.get(opId);
   if (!state || state.closedBy !== null || !state.openWait) return null;
   const lineOp = (s: typeof state): LineOp | null =>
     s.identity && s.closedBy === null
-      ? { kind: s.identity.kind, lane: s.identity.lane, openWait: s.openWait }
+      ? {
+          kind: s.identity.kind,
+          lane: s.identity.lane,
+          grantedAt: s.grantedAt,
+          openWait: s.openWait,
+        }
       : null;
   const self = lineOp(state);
   if (!self) return { wait: state.openWait, position: null, op: null };
@@ -106,6 +111,6 @@ export function readOpenWaitInLine(opId: string): {
   return {
     wait: state.openWait,
     position: linePosition(self, inFlight),
-    op: { kind: self.kind, lane: self.lane },
+    op: { kind: self.kind, lane: self.lane, grantedAt: self.grantedAt },
   };
 }

@@ -31,10 +31,12 @@ import {
   agentFetch,
   arg,
   boot,
+  MAX_OPEN_PAGES,
   numArg,
   pathUrl,
   report,
   targetNamespace,
+  usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitFor } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
@@ -71,9 +73,13 @@ const HANDOFF = arg("handoff", "off");
 const ITERATIONS = numArg("iterations", 3);
 const PATHS = arg(
   "paths",
-  "/agents,/pages,/home,/prototypes,/plugins,/debug,/deploy,/settings",
+  "/agents,/pages,/home,/prototypes,/plugins,/deploy",
 ).split(",");
 const CONTEXTS = numArg("contexts", 1);
+if (PATHS.length * CONTEXTS > MAX_OPEN_PAGES)
+  usage(
+    `${PATHS.length} paths × ${CONTEXTS} contexts: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+  );
 const SETTLE_MS = numArg("settle", 8000);
 const TIMEOUT_MS = numArg("timeout", 180_000);
 const OUT = arg("out", "");

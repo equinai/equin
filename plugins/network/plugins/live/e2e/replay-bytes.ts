@@ -26,9 +26,11 @@ import {
   agentFetch,
   arg,
   boot,
+  MAX_OPEN_PAGES,
   numArg,
   pathUrl,
   report,
+  usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitFor } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
@@ -47,6 +49,10 @@ export const e2e = {
 
 const WS = "/ws/notifications";
 const TABS = numArg("tabs", 3);
+if (TABS > MAX_OPEN_PAGES)
+  usage(
+    `--tabs ${TABS}: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+  );
 const PATH = arg("path", "/");
 const GAP_MS = numArg("gap", 35_000);
 const SETTLE_MS = 5000;

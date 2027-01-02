@@ -21,6 +21,8 @@ import type { OpenWait } from "./types";
 export interface LineOp {
   kind: OpKind;
   lane: Lane | null;
+  /** When it was let start, null before (`grantPoolOf`). */
+  grantedAt: string | Date | null;
   openWait:
     | (Pick<OpenWait, "kind" | "startedAt"> &
         Partial<Pick<OpenWait, "priority" | "promotedAt">>)
@@ -41,7 +43,7 @@ export function waitLineOf(op: LineOp): string | null {
       return wait.kind;
     case "host-grant":
       // An older writer's wait carries no priority: it queued `normal`.
-      return `${poolOf(op)}:${op.lane ?? "background"}:${wait.priority ?? "normal"}`;
+      return `host-grant:${grantPoolOf(op)}:${op.lane ?? "background"}:${wait.priority ?? "normal"}`;
     case "build-lock":
     case "in-flight":
       return null;
@@ -96,9 +98,17 @@ export function waitersAhead<T extends LineOp>(
   ).length;
 }
 
-// The host pool a host-grant wait queues on — e2e runs queue on their own.
-const poolOf = (op: LineOp): string =>
-  `host-grant:${op.kind === "e2e" ? "e2e" : "cpu"}`;
+/**
+ * The host pool `op`'s host-grant wait queues on. An `e2e` op's is `e2e`. A
+ * `script` op waits for `cpu` before it is granted (a heavy one), and once it
+ * runs only for the `e2e` slot its first browser needs.
+ */
+export const grantPoolOf = (
+  op: Pick<LineOp, "kind" | "grantedAt">,
+): "cpu" | "e2e" =>
+  op.kind === "e2e" || (op.kind === "script" && op.grantedAt !== null)
+    ? "e2e"
+    : "cpu";
 
 /**
  * What a `low` host-grant wait yields to: the `normal` (or promoted) waiters
@@ -126,7 +136,7 @@ export function yieldsTo<T extends LineOp>(
     (other) =>
       other !== op &&
       other.openWait?.kind === "host-grant" &&
-      poolOf(other) === poolOf(op) &&
+      grantPoolOf(other) === grantPoolOf(op) &&
       (other.openWait.priority !== "low" ||
         other.openWait.promotedAt !== undefined),
   ).length;

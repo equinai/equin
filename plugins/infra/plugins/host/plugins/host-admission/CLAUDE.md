@@ -33,7 +33,7 @@ pool says can move any other pool's capacity:
 | `browser-fetch` | 2 | inherit | concurrent headless-Chromium page fetches |
 | `layout-geometry` | 1 | inherit | the geometry suite's Vite build + Chromium launch |
 | `push` | 1 | foreground | the global push mutex |
-| `e2e` | `max(2, cpus/6) + 1` = 4 | inherit | concurrent headless browsers: e2e script runs (`./equin run …/e2e/x.ts`) and agent-browser drive calls — their own cap, so a 20 s screenshot never queues in `cpu`'s background window behind 40-min builds; one script slot per 6 cores (a browser's p90), plus one slot only a drive call may take (laned by `withE2eGrant`'s `use`), see *Who holds the e2e slots* |
+| `e2e` | `max(2, cpus/6) + 1` = 4 | inherit | concurrent headless browsers: script runs that drive one (an `e2e/` script from its start, any other from its first browser: [`browser-slot`](../browser-slot/CLAUDE.md)) and agent-browser drive calls — their own cap, so a 20 s screenshot never queues in `cpu`'s background window behind 40-min builds; one script slot per 6 cores (a browser's p90), plus one slot only a drive call may take (laned by `withE2eGrant`'s `use`), see *Who holds the e2e slots* |
 | `type-check-worker` | 2 | foreground | live repo-program type-check workers (7–14 GB each); laned by its owner (`type-check/server`): background may hold 1 |
 | `type-check-light` | 3 | foreground | live SMALL type-check workers (every program ≤ 100 sources, ≤ 3.4 GB physical footprint measured; the worker refuses a larger one and is re-admitted above); laned: background may hold 2 |
 | `worktree-prepare` | 4 | inherit | booted `worktree.prepare` children (an agent checkout being made) — the job's `admission` pool, taken by the child BEFORE it boots and held until it exits, so a launch storm's queued checkouts hold no database connection (2026-10-28: twenty children at once ran pgbouncer out of `max_client_conn`) |
@@ -631,6 +631,11 @@ film render): 3 here. Replaying those 14 days of requests, 2 slots → 55 waits
 over 60 s (172 min in total), 3 slots → 2 (8 min). Numbers and what was ruled
 out: [`research/2026-12-06-infra-host-load-drivers-and-e2e-slots.md`](../../../../../../research/2026-12-06-infra-host-load-drivers-and-e2e-slots.md).
 
+**A script run started by a run that holds a slot shares it**
+(`shareBrowserSlot`, `use: "script"` only) and publishes no marker: its starter
+waits for it, and waiting for a second slot could fill the pool with runs none
+of which can go on.
+
 ### A call never queues behind a script (`use`)
 
 `withE2eGrant`'s `use` (`script` | `call`) picks the slot window, not the
@@ -766,6 +771,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `CpuHolderMarkerSchema`
     - `describeE2eHolders`
     - `describeHolders`
+    - `E2E_BROWSER_CORES`
     - `E2E_CALL_SLOTS`
     - `E2E_HOLDER_MAX_CHARS`
     - `E2eHolderMarkerSchema`
@@ -811,6 +817,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `framework/cli/test`
     - `framework/tooling/checks/type-check`
     - `framework/tooling/checks/type-check/backstop`
+    - `framework/tooling/e2e-harness`
     - `infra/host/host-read-pool`
     - `infra/jobs/supervised-job`
     - `infra/mcp/browser`

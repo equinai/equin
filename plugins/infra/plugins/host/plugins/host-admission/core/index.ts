@@ -9,6 +9,7 @@ export type {
   RigidWeightShare,
 } from "./internal/budget";
 export {
+  E2E_BROWSER_CORES,
   E2E_CALL_SLOTS,
   LOW_PRIORITY_MAX_WAIT_MS,
   PER_UNIT_BYTES,

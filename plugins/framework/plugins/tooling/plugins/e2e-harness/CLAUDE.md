@@ -274,6 +274,21 @@ refusing main, whose database is the user's — and the script deletes what it
 seeded itself (`onBeforeFinish`, with a run-unique id prefix and a sweep of a
 killed run's leftovers first).
 
+## A browser needs a host slot, and a script has at most 6 pages open
+
+`withBrowser` first asks the `./equin run` that started the script for a slot of
+the host's `e2e` pool ([`browser-slot`](../../../../../infra/plugins/host/plugins/browser-slot/CLAUDE.md)),
+so a scratch script queues like one under `e2e/`. Started any other way, it
+fails.
+
+One script may hold `MAX_OPEN_PAGES` (6) pages open at once, over all its browsers:
+one per core its slot is sized for, so three script slots stay within this
+Mac's 18 cores. Of 151 recorded runs, none but the scripts behind the 2027-01-02
+slowdown (8 pages each) had more than 4. The page over the limit is **refused**,
+not queued: workers that open pages in pairs would each hold one and wait for
+ever. Close a page to make room, or go through them a few at a time
+(`page-limit.ts`; popups count, and are never refused).
+
 ## Every run is recorded
 
 `withBrowser` records every run (`e2e/recorder.ts`): each Playwright API call

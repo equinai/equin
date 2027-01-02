@@ -37079,6 +37079,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `compareInLine`
               - `emptyOpState`
               - `foldOpLines`
+              - `grantPoolOf`
               - `hasPhases`
               - `isDetailStep`
               - `isOpEvent`
@@ -43913,6 +43914,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/git/remotes` (2 debt)
               - `infra/host-fs` (16 debt)
               - `infra/host-fs/zip` (1 debt)
+              - `infra/host/browser-slot` (0 debt)
               - `infra/host/contention` (1 debt)
               - `infra/host/duress/latch` (1 debt)
               - `infra/host/host-admission` (4 debt)
@@ -49430,6 +49432,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `integrations/github-events`
     - **`host`** — How much of the shared host machine may I take right now, and is the box still healthy? — the host-wide admission pools (host-admission), the heavy git/filesystem read budget declared through them (host-read-pool), the box's load snapshot (contention), and the 'the box is in trouble' latch plus the shed engine that rides it (duress).
       - Plugins:
+        - **`browser-slot`** — A script run's `e2e` slot, asked for when the script opens a browser: `./equin run` serves it on a unix socket (serveBrowserSlot) and the e2e harness's withBrowser leases it (leaseBrowserSlot), so a script is admitted by what it does, not by where its file is. A run a slot holder starts shares the holder's slot (shareBrowserSlot), one at a time.
+          - Core:
+            - Uses:
+              - `infra/launcher/env-names.envEntries`
+              - `infra/launcher/env-names.readEnv`
+              - `packages/cancellation.createCancellation`
+              - `packages/floor-compat.promiseWithResolvers`
+            - Exports (types):
+              - `BrowserSlotLease`
+              - `RunSlot`
+              - `ServedBrowserSlot`
+            - Exports (values):
+              - `leaseBrowserSlot`
+              - `serveBrowserSlot`
+              - `shareBrowserSlot`
+          - Cross-plugin:
+            - Imported by:
+              - `framework/cli/run`
+              - `framework/tooling/e2e-harness`
+              - `infra/host/host-admission`
+          - Exemptions:
+            - Exempts itself from: `boundaries/no-platform-api` — `core/internal/lease.ts`, `core/internal/serve.ts` (sanctioned)
         - **`contention`** — Cached, cluster-wide system-contention snapshot (OS load average + Postgres backend counts) stamped onto slow ops.
           - Server:
             - Uses: `database.db`
@@ -49601,6 +49625,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CpuHolderMarkerSchema`
               - `describeE2eHolders`
               - `describeHolders`
+              - `E2E_BROWSER_CORES`
               - `E2E_CALL_SLOTS`
               - `E2E_HOLDER_MAX_CHARS`
               - `E2eHolderMarkerSchema`
@@ -49646,6 +49671,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/test`
               - `framework/tooling/checks/type-check`
               - `framework/tooling/checks/type-check/backstop`
+              - `framework/tooling/e2e-harness`
               - `infra/host/host-read-pool`
               - `infra/jobs/supervised-job`
               - `infra/mcp/browser`
@@ -50989,9 +51015,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 70 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 71 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
-              - `infra` ×18
+              - `infra` ×19
               - `packages` ×9
               - `debug` ×5
               - `database` ×4
@@ -57556,6 +57582,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/server-core`
           - `infra/endpoints`
           - `infra/health/backend-held`
+          - `infra/host/browser-slot`
           - `infra/mcp`
           - `media/player`
           - `primitives/css/scroll`
@@ -57716,12 +57743,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `waitForFlock`
     - **`floor-compat`** — Floor-safe spellings of built-ins newer than the browser floor (framework/tooling/lint/browser-floor), each answering as the built-in does: canParseUrl (URL.canParse), parseUrl (URL.parse), jsonResponse (Response.json), promiseWithResolvers (Promise.withResolvers), anySignal (AbortSignal.any), bytesToBase64 / base64ToBytes (Uint8Array toBase64 / fromBase64, without Buffer). Plain JS on every host.
       - Cross-plugin:
-        - Imported by: 26 plugins — full list in [`plugins/packages/plugins/floor-compat/REFERENCE.md`](../plugins/packages/plugins/floor-compat/REFERENCE.md)
+        - Imported by: 27 plugins — full list in [`plugins/packages/plugins/floor-compat/REFERENCE.md`](../plugins/packages/plugins/floor-compat/REFERENCE.md)
           - `apps` ×9
           - `conversations` ×3
+          - `infra` ×3
           - `companions` ×2
           - `framework` ×2
-          - `infra` ×2
           - `media` ×2
           - `auth`
           - `database`

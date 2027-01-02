@@ -55,6 +55,7 @@ must run after a cancelled await belongs in a `finally`.
     - `framework/server-core`
     - `infra/endpoints`
     - `infra/health/backend-held`
+    - `infra/host/browser-slot`
     - `infra/mcp`
     - `media/player`
     - `primitives/css/scroll`

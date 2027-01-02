@@ -24,7 +24,8 @@ point it at main.
 - `--handoff on`: a DIAGNOSTIC — what the handoff hides. Never the headline.
 - `--paths`: one tab per route, all in one browser context (one SharedWorker,
   one live socket, as a person's tabs share one). `--contexts K` repeats the
-  set in K contexts (K sockets).
+  set in K contexts (K sockets); paths × K is at most 6, the pages a run may have
+  open. Runs before 2027-01-02 opened 8 tabs: do not compare their totals.
 
 ## Per iteration
 

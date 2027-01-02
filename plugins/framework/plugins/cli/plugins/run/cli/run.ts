@@ -22,6 +22,7 @@ import { MODULE_EXTENSION } from "@plugins/framework/plugins/tooling/plugins/gua
 import { isE2eScriptPath } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 import { SUPERVISED_EXIT_SLEPT_THROUGH } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
+import { serveBrowserSlot } from "@plugins/infra/plugins/host/plugins/browser-slot/core";
 import { withDirectOp } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
 import {
   readDarwinBackground,
@@ -139,10 +140,12 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
   // An e2e script — one under a plugin's `e2e/` dir, the convention the
   // harness owns — is always ADMITTED: it drives the deployed app with a
   // browser, so it takes one slot of the `e2e` pool. Any other script is kind
-  // `script`, and admitted only when HEAVY: when one of its own recent runs
+  // `script`: it takes the same slot when it opens its first browser
+  // (`serveBrowserSlot` below), and is admitted before it starts only when
+  // HEAVY: when one of its own recent runs
   // peaked at a quantum of memory or more (`scriptWeight`, from the peak
   // every run reports at exit), it takes that many `cpu` units before it
-  // starts, like a check. Every other script — ~98 % of runs — is recorded
+  // starts, like a check. A script that is neither is recorded
   // but not admitted: no slot to wait for or hold (a one-off data script must
   // not queue behind builds) and no grant handed down, so a `./equin check`
   // it spawns acquires its own; it stays in the session's (darwinbg) tier.
@@ -204,89 +207,106 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
             weightBytes: heavy.reserveBytes,
           };
   const outcome = await withDirectOp(kind, opOptions, async (grant, ctx) => {
-    const spawnScript = (share: GrantShare | null) =>
-      spawnPassthrough(
-        scratch
-          ? [
-              process.execPath,
-              "--tsconfig-override",
-              join(root, "tsconfig.json"),
-              abs,
-              ...args,
-            ]
-          : [process.execPath, abs, ...args],
-        {
-        cwd: root,
-        stdin: "inherit",
-          // A plain script reports its peak footprint as it exits: the record
-          // its next run's admission is decided from.
-          ...(kind === "script" ? { peakFootprint: "report" as const } : {}),
-        // Paced heap: a script that builds a whole-repo TypeScript program
-        // (an inventory, a rename) holds GBs, and JSC sized against the
-        // machine's RAM lets it grow ~2.7× before collecting. A small script's
-        // heap is far below the pacing size and runs as before.
-        env: pacedHeapEnv({
-          ...process.env,
-            // The gateway the script dials (`servedGatewayPort`, read by any
-            // server code it imports — auth central's token route, a
-            // namespace URL): this account's, from its port record, as a
-            // gateway hands its own port to every child it starts. An agent's
-            // shell carries no gateway port, and left unset the script would
-            // have no way to know it.
-            ...envEntries({ GATEWAY_PORT: String(gatewayPortSync()) }),
-            ...(scratch ? { NODE_PATH: join(root, "node_modules") } : {}),
-            ...(share === null ? {} : share.env()),
-        }),
-        },
-      );
-    // Stamped once admitted: a sleep while queued for a slot cuts nothing.
-    const startedAt = clockStampNow();
-    const { exitCode, signalCode, resourceUsage } =
-      grant === null
-        ? await spawnScript(null)
-        : // The script is the op's whole work: it is handed the whole share
-          // it acquired (an e2e run's carries no cpu units, so its env is
-          // empty). Nested, the grant is the parent's, and the script spends
-          // one unit of it like any other child.
-          await grant.run(
-            (share) => withForegroundPriority(() => spawnScript(share)),
-            ctx.nested ? {} : { units: grant.units },
-          );
-    // Unmeasured (killed by a signal before it could report, or not a bun
-    // process after all) records nothing: no number is better than a wrong one.
-    if (kind === "script" && resourceUsage.peakFootprint.kind === "measured")
-      await recordScriptPeak(rel, resourceUsage.peakFootprint.bytes);
-    if (tierNote !== null) console.error(`\n${tierNote}`);
-    // A signalled child can still report exit 0. Reporting that as success is
-    // the absorbed failure this repo bans — the script did not finish, it was
-    // killed.
-    if (signalCode !== null) {
-      console.error(`\n${rel} was killed by ${signalCode}.`);
-      return "failed";
-    }
-    // The exit code is the script's answer (the e2e harness exits 2 for a usage
-    // refusal, 1 for failed checks); this command is a wrapper, not a verdict
-    // of its own. The exit below reads it back.
-    if (exitCode !== 0) {
-      // Its one exception: a failure the machine's sleep may have caused.
-      const sleptMs = sleepBehindFailure({
-        kind,
-        exitCode,
-        from: startedAt,
-        to: clockStampNow(),
-      });
-      if (sleptMs !== null) {
-        console.error(
-          `\nINTERRUPTED BY SLEEP: the machine slept ${Math.round(sleptMs / 1000)} s during this run, and browser timeouts count time asleep. ` +
-            `The failure above (exit ${exitCode}) proves nothing about the app — run it again.`,
+    // The slot the script's browsers need, whatever its file is called. An e2e
+    // run holds one already. A run on a `cpu` share (heavy, or nested in a
+    // build, a check or a test) is admitted by it. Any other asks for one when
+    // the script opens its first browser, and only then.
+    const slot = await serveBrowserSlot(
+      kind === "e2e" || grant !== null || ctx.nested
+        ? { kind: "held" }
+        : { kind: "on-demand", hold: ctx.withBrowserSlot },
+    );
+    const runScript = async (): Promise<"success" | "failed"> => {
+      const spawnScript = (share: GrantShare | null) =>
+        spawnPassthrough(
+          scratch
+            ? [
+                process.execPath,
+                "--tsconfig-override",
+                join(root, "tsconfig.json"),
+                abs,
+                ...args,
+              ]
+            : [process.execPath, abs, ...args],
+          {
+            cwd: root,
+            stdin: "inherit",
+            // A plain script reports its peak footprint as it exits: the record
+            // its next run's admission is decided from.
+            ...(kind === "script" ? { peakFootprint: "report" as const } : {}),
+            // Paced heap: a script that builds a whole-repo TypeScript program
+            // (an inventory, a rename) holds GBs, and JSC sized against the
+            // machine's RAM lets it grow ~2.7× before collecting. A small script's
+            // heap is far below the pacing size and runs as before.
+            env: pacedHeapEnv({
+              ...process.env,
+              // The gateway the script dials (`servedGatewayPort`, read by any
+              // server code it imports — auth central's token route, a
+              // namespace URL): this account's, from its port record, as a
+              // gateway hands its own port to every child it starts. An agent's
+              // shell carries no gateway port, and left unset the script would
+              // have no way to know it.
+              ...envEntries({ GATEWAY_PORT: String(gatewayPortSync()) }),
+              ...(scratch ? { NODE_PATH: join(root, "node_modules") } : {}),
+              ...(share === null ? {} : share.env()),
+              ...slot.env,
+            }),
+          },
         );
-        process.exitCode = SUPERVISED_EXIT_SLEPT_THROUGH;
+      // Stamped once admitted: a sleep while queued for a slot cuts nothing.
+      const startedAt = clockStampNow();
+      const { exitCode, signalCode, resourceUsage } =
+        grant === null
+          ? await spawnScript(null)
+          : // The script is the op's whole work: it is handed the whole share
+            // it acquired (an e2e run's carries no cpu units, so its env is
+            // empty). Nested, the grant is the parent's, and the script spends
+            // one unit of it like any other child.
+            await grant.run(
+              (share) => withForegroundPriority(() => spawnScript(share)),
+              ctx.nested ? {} : { units: grant.units },
+            );
+      // Unmeasured (killed by a signal before it could report, or not a bun
+      // process after all) records nothing: no number is better than a wrong one.
+      if (kind === "script" && resourceUsage.peakFootprint.kind === "measured")
+        await recordScriptPeak(rel, resourceUsage.peakFootprint.bytes);
+      if (tierNote !== null) console.error(`\n${tierNote}`);
+      // A signalled child can still report exit 0. Reporting that as success is
+      // the absorbed failure this repo bans — the script did not finish, it was
+      // killed.
+      if (signalCode !== null) {
+        console.error(`\n${rel} was killed by ${signalCode}.`);
         return "failed";
       }
-      process.exitCode = exitCode;
-      return "failed";
+      // The exit code is the script's answer (the e2e harness exits 2 for a usage
+      // refusal, 1 for failed checks); this command is a wrapper, not a verdict
+      // of its own. The exit below reads it back.
+      if (exitCode !== 0) {
+        // Its one exception: a failure the machine's sleep may have caused.
+        const sleptMs = sleepBehindFailure({
+          kind,
+          exitCode,
+          from: startedAt,
+          to: clockStampNow(),
+        });
+        if (sleptMs !== null) {
+          console.error(
+            `\nINTERRUPTED BY SLEEP: the machine slept ${Math.round(sleptMs / 1000)} s during this run, and browser timeouts count time asleep. ` +
+              `The failure above (exit ${exitCode}) proves nothing about the app — run it again.`,
+          );
+          process.exitCode = SUPERVISED_EXIT_SLEPT_THROUGH;
+          return "failed";
+        }
+        process.exitCode = exitCode;
+        return "failed";
+      }
+      return "success";
+    };
+    try {
+      return await runScript();
+    } finally {
+      await slot.close();
     }
-    return "success";
   });
   // `process.exit` rather than `process.exitCode` alone so a non-zero cannot
   // be overwritten by anything that runs after us.

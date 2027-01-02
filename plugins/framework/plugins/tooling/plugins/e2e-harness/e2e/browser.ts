@@ -31,12 +31,14 @@ import {
   leaseOutsideBrowser,
   type OutsideBrowserLease,
 } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser/core";
+import { leaseBrowserSlot } from "@plugins/infra/plugins/host/plugins/browser-slot/core";
 import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { arg, browserDisplay, displayLaunchOptions, flag, usage } from "./args";
 import { capture, type Captured } from "./capture";
 import { detectOsColorScheme, type ColorScheme } from "./color-scheme";
 import { failRun, onBeforeFinish } from "./report";
 import { createRecorder } from "./recorder";
+import { limitPages } from "./page-limit";
 import { repairAgentWrites, settleAgentWrites } from "./agent-writes";
 import { assertDeployIdentity } from "./deploy-identity";
 import {
@@ -300,7 +302,9 @@ async function keepOriginHeadersOnTarget(
  * visible one, for a person at a terminal only (`browserDisplay`).
  *
  * The single choke point for browser lifecycle across all 125 per-plugin
- * scripts, which is why the launch diagnostic lives here and nowhere else.
+ * scripts, which is why the launch diagnostic lives here and nowhere else, and
+ * why the host slot a browser needs is asked for here (`leaseBrowserSlot`): a
+ * scratch script queues like an e2e one, because it opens a browser like one.
  */
 export async function withBrowser<T>(
   fn: (h: Harness) => Promise<T>,
@@ -321,9 +325,15 @@ export async function withBrowser<T>(
       usage(
         "this script needs a fake microphone (withBrowser microphone), which --attach's agent browser does not have.",
       );
-    return await (opts.steadyCaret
+    // Before anything touches the deploy: after a long queue, what is proved
+    // and repaired below must be what the script then drives. A throw keeps the
+    // slot until the teardown closed the browser and the process ended.
+    const slot = await leaseBrowserSlot();
+    const result = await (opts.steadyCaret
       ? withSteadyCaret(() => runBrowser(fn, opts.microphone))
       : runBrowser(fn, opts.microphone));
+    slot.release();
+    return result;
   } catch (err) {
     // After `withSteadyCaret` has put the caret back: `failRun` exits.
     return await (err instanceof TeardownError
@@ -400,6 +410,7 @@ async function runBrowser<T>(
   const { browser, lease } = insideOsSandbox()
     ? await outsideChromium()
     : { browser: await ownChromium(), lease: null };
+  limitPages(browser);
 
   // Every run is recorded: each API call the script makes is a step, filmed
   // at full resolution, filed under the Bash tool call that launched the
@@ -620,6 +631,7 @@ async function withAttachedBrowser<T>(
       { cause: err },
     );
   }
+  limitPages(browser);
   const page = browser
     .contexts()
     .flatMap((c) => c.pages())

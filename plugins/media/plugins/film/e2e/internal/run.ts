@@ -45,6 +45,7 @@ import {
 import {
   arg,
   flag,
+  MAX_OPEN_PAGES,
   usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
@@ -208,10 +209,14 @@ export async function runFilm(script: FilmScript): Promise<void> {
   const workersArg = arg("workers");
   const workers =
     workersArg === undefined
-      ? defaultWorkers(availableParallelism())
+      ? Math.min(defaultWorkers(availableParallelism()), MAX_OPEN_PAGES)
       : Number(workersArg);
   if (!Number.isInteger(workers) || workers < 1)
     usage(`bad --workers ${workersArg} (a positive integer)`);
+  if (workers > MAX_OPEN_PAGES)
+    usage(
+      `--workers ${workers}: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+    );
   const work = join(tmpdir(), "film", script.name);
   mkdirSync(work, { recursive: true });
 

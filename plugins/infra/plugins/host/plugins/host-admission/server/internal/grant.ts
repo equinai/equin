@@ -44,6 +44,7 @@ import {
 import { createCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { listMarkers, publishMarker } from "./markers";
 import { e2eHoldersDir } from "../../data-dirs";
+import { shareBrowserSlot } from "@plugins/infra/plugins/host/plugins/browser-slot/core";
 
 // The laned host CPU pool + the grant that subdivides it. This is where the fleet
 // ceiling `B` — host cores vs. how many worker-sized resident sets fit under the
@@ -598,6 +599,11 @@ export async function e2eHoldersNow(): Promise<string> {
  * script slots, a `call` (one agent-browser page action, bounded per call)
  * may also take the slots reserved for calls. Read off the op's lane instead,
  * a main checkout's hour-long render would sit in a call slot.
+ *
+ * **A script run started by a run that holds a slot shares that slot**
+ * (`shareBrowserSlot`) instead of queueing: its starter usually waits for it,
+ * and runs holding one slot while waiting for another could fill the pool with
+ * runs none of which can go on. It publishes no marker: the slot has one.
  */
 export async function withE2eGrant<T>(
   opts: {
@@ -612,6 +618,26 @@ export async function withE2eGrant<T>(
   },
   fn: (grant: Grant) => Promise<T>,
 ): Promise<T> {
+  const unitGrant = (): Grant => {
+    const sem = createSemaphore(1);
+    // Its shares carry no env: they hold no `cpu` units to hand down.
+    const unit: GrantShare = { units: 1, lane: opts.lane, env: () => ({}) };
+    return {
+      units: 1,
+      lane: opts.lane,
+      run: (body, runOpts) =>
+        sem.run(() => body(unit), { weight: spendOf(runOpts?.units, 1) }),
+    };
+  };
+  const shared = opts.use === "script" ? await shareBrowserSlot() : null;
+  if (shared !== null) {
+    opts.hooks?.onAcquired?.(0);
+    try {
+      return await fn(unitGrant());
+    } finally {
+      shared.release();
+    }
+  }
   const holders = await e2eHoldersNow();
   opts.hooks?.onAdmissionWindow?.(holders);
   const share = await e2ePool.acquireShare(1, {
@@ -634,16 +660,7 @@ export async function withE2eGrant<T>(
       },
     );
     try {
-      const sem = createSemaphore(1);
-      // Its shares carry no env: they hold no `cpu` units to hand down.
-      const unit: GrantShare = { units: 1, lane: opts.lane, env: () => ({}) };
-      const grant: Grant = {
-        units: 1,
-        lane: opts.lane,
-        run: (body, runOpts) =>
-          sem.run(() => body(unit), { weight: spendOf(runOpts?.units, 1) }),
-      };
-      return await fn(grant);
+      return await fn(unitGrant());
     } finally {
       await held.release();
     }

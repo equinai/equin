@@ -12,9 +12,11 @@
  */
 import {
   arg,
+  MAX_OPEN_PAGES,
   pathUrl,
   report,
   snap,
+  usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import type {
@@ -36,6 +38,12 @@ const HEIGHT = 800;
 
 const list = (name: string, fallback: string) =>
   arg(name, fallback).split(",").filter(Boolean);
+
+const sizes = list("color-scheme", "dark").length * list("width", "760").length;
+if (sizes > MAX_OPEN_PAGES)
+  usage(
+    `${sizes} schemes × widths: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+  );
 
 await withBrowser(async (h) => {
   const r = report("op-status: the steps tooltip and the bounded list");

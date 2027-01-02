@@ -280,6 +280,45 @@ describe("withDirectOp — top-level path", () => {
     expect(completed?.waits).toEqual([]);
   });
 
+  test("a script op that opens a browser takes an e2e slot then, at its checkout's priority, and gives it back", async () => {
+    const h = makeHarness({ priority: "low" });
+    await withDirectOp(
+      "script",
+      { max: 1, admitted: false, subject: "/tmp/scratch/measure.ts" },
+      async (_grant, ctx) => {
+        expect(h.events.some((e) => e.startsWith("acquire"))).toBe(false);
+        await ctx.withBrowserSlot(async () => {
+          h.events.push("browser");
+        }, new AbortController().signal);
+        return "success";
+      },
+      h.deps,
+    );
+    const from = h.events.findIndex((e) => e.startsWith("acquire"));
+    expect(h.events.slice(from, from + 3)).toEqual([
+      "acquire-e2e:script:background:low:1:script /tmp/scratch/measure.ts (wt-a)",
+      "browser",
+      "release",
+    ]);
+  });
+
+  test("an op on a cpu share, its own or its parent's, never waits for an e2e slot", async () => {
+    const waits = async (h: ReturnType<typeof makeHarness>, max: number) =>
+      await withDirectOp(
+        "script",
+        { max, ...(max === 1 ? { admitted: false } : {}) },
+        async (_grant, ctx) => {
+          await expect(
+            ctx.withBrowserSlot(async () => {}, new AbortController().signal),
+          ).rejects.toThrow("cpu share");
+          return "success";
+        },
+        h.deps,
+      );
+    await waits(makeHarness({ inherited: fakeGrant(3, "background") }), 1);
+    await waits(makeHarness(), 3);
+  });
+
   test("a heavy script takes a rigid background cpu share of its units", async () => {
     const h = makeHarness();
     await withDirectOp(

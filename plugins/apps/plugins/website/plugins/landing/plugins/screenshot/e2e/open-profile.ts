@@ -29,10 +29,12 @@ import type { CDPSession } from "playwright";
 import {
   arg,
   flag,
+  MAX_OPEN_PAGES,
   numArg,
   pathUrl,
   report,
   requireArg,
+  usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { bootDemo, demoPath, embedRoot } from "./internal/demo-pages";
@@ -55,6 +57,10 @@ const CLICK = requireArg("click", USAGE);
 const THROTTLE = numArg("throttle", 4);
 const SETTLE_MS = numArg("settle", 4000);
 const RUNS = numArg("runs", 1);
+if (RUNS > MAX_OPEN_PAGES)
+  usage(
+    `--runs ${RUNS}: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+  );
 const TOP = numArg("top", 25);
 const OUT = arg("out");
 // `--until <text>`: also time the click until this text shows in the embed

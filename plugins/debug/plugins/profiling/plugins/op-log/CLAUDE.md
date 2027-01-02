@@ -350,6 +350,7 @@ through `foldOpLines`. The before/after ruler of
     - `compareInLine`
     - `emptyOpState`
     - `foldOpLines`
+    - `grantPoolOf`
     - `hasPhases`
     - `isDetailStep`
     - `isOpEvent`

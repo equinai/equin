@@ -5555,6 +5555,10 @@
       "name": "@equin/plugin-infra-host-fs-zip",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/host/plugins/browser-slot": {
+      "name": "@equin/plugin-infra-host-browser-slot",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/host/plugins/contention": {
       "name": "@equin/plugin-infra-host-contention",
       "version": "0.0.1",
@@ -12178,6 +12182,8 @@
     "@equin/plugin-infra-host-account": ["@equin/plugin-infra-host-account@workspace:plugins/infra/plugins/host-account"],
 
     "@equin/plugin-infra-host-account-guest": ["@equin/plugin-infra-host-account-guest@workspace:plugins/infra/plugins/host-account/plugins/guest"],
+
+    "@equin/plugin-infra-host-browser-slot": ["@equin/plugin-infra-host-browser-slot@workspace:plugins/infra/plugins/host/plugins/browser-slot"],
 
     "@equin/plugin-infra-host-contention": ["@equin/plugin-infra-host-contention@workspace:plugins/infra/plugins/host/plugins/contention"],
 

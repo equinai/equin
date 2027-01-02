@@ -31,6 +31,7 @@ export type {
 export { BEHIND_LONE_BUILD_REASON, WAIT_KINDS } from "./internal/types";
 export {
   compareInLine,
+  grantPoolOf,
   linePosition,
   linePositionText,
   ordinal,

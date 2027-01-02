@@ -26,10 +26,12 @@
 import {
   agentFetch,
   boot,
+  MAX_OPEN_PAGES,
   numArg,
   pathUrl,
   report,
   requireArg,
+  usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitFor } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
@@ -52,6 +54,10 @@ const attemptId = requireArg(
   "usage: --attempt <attempt-id>  (the attempt whose worktree the throwaway sessions run in)",
 );
 const conversations = numArg("conversations", 2);
+if (conversations > MAX_OPEN_PAGES)
+  usage(
+    `--conversations ${conversations}: a script may have ${MAX_OPEN_PAGES} pages open at once`,
+  );
 const turns = numArg("turns", 5);
 
 const TOPICS = [

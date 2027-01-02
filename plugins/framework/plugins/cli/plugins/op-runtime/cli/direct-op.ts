@@ -100,6 +100,21 @@ export interface DirectOpContext<K extends OpKind> {
    * reading it as a verdict.
    */
   markKilled: (signal: string) => void;
+  /**
+   * Run `fn` holding one `e2e` slot, taken now: for an op whose work turns out
+   * to open a browser after it started (a `script` run). Same pool, priority
+   * and named holder as an `e2e` op; `signal` cancels the wait. Its lines go to
+   * stderr, since the op's own output has begun.
+   *
+   * Never call it from an op that holds a `cpu` share, its own or a parent's:
+   * an `e2e` holder may wait for `cpu` (a script that starts a check), so a
+   * `cpu` holder waiting for `e2e` closes a cycle. Such an op is admitted
+   * already, and it throws.
+   */
+  withBrowserSlot: (
+    fn: () => Promise<void>,
+    signal: AbortSignal,
+  ) => Promise<void>;
 }
 
 /**
@@ -580,6 +595,45 @@ export async function withDirectOp<K extends OpKind>(
     await deps.preferOomKill();
   }
 
+  // The pool records this wait in the op log itself (packages/wait-record).
+  // These lines make it visible to whoever ran the command: before them a
+  // run queued for 30 min printed nothing, so an agent could not tell a queue
+  // from a hang.
+  const grantHooks = (
+    pool: GrantPool,
+    log: (line: string) => void = deps.log,
+  ): GrantHooks => {
+    let waited = false;
+    let window: string | undefined;
+    return {
+      onAdmissionWindow: (text) => {
+        window = text;
+      },
+      onWaitStart: () => {
+        waited = true;
+        log(
+          `Waiting for a host ${pool} slot (every slot open to this ${kind} is taken — ${deps.describeQueue(pool, opId)}${window ? `; ${window}` : ""}). This is a queue, not a hang; the ${kind} starts as soon as a slot frees.`,
+        );
+      },
+      onPromoted: () => {
+        log(
+          `This ${kind} has waited ${Math.round(LOW_PRIORITY_MAX_WAIT_MS / 60_000)} min at low priority — it now competes with main-track ops for the next host ${pool} slot.`,
+        );
+      },
+      onAcquired: (waitMs) => {
+        if (waited)
+          log(
+            `Got a host ${pool} slot after ${Math.round(waitMs / 1000)}s — starting the ${kind}.`,
+          );
+      },
+    };
+  };
+  const priorityOf = async (as: OpKind): Promise<Priority> =>
+    opportunistic ? "low" : await deps.priority(as, isInteractiveOrigin);
+  /** What holds an `e2e` slot, in the words a waiter behind it is shown. */
+  const e2eHolder = `${kind} ${opts.subject ?? "(unnamed)"} (${slug})`;
+  let holdsCpu = false;
+
   // What the body said its failure was (`markKilled`), shared with joiners.
   let killedBy: string | null = null;
   const ctx: DirectOpContext<K> = {
@@ -592,6 +646,26 @@ export async function withDirectOp<K extends OpKind>(
     opportunistic,
     markKilled: (signal) => {
       killedBy = signal;
+    },
+    withBrowserSlot: async (fn, signal) => {
+      if (nested || holdsCpu)
+        throw new Error(
+          `withDirectOp(${kind}): this op runs on a cpu share, which admits its browser too — waiting for an e2e slot while holding it can deadlock`,
+        );
+      await deps.withE2eGrant(
+        {
+          lane,
+          use: "script",
+          priority: await priorityOf("e2e"),
+          max: 1,
+          holder: e2eHolder,
+          hooks: {
+            ...grantHooks("e2e", (line) => console.error(line)),
+            signal,
+          },
+        },
+        fn,
+      );
     },
   };
 
@@ -608,36 +682,6 @@ export async function withDirectOp<K extends OpKind>(
       profiler?.complete(outcome);
       return outcome;
     };
-    // The pool records this wait in the op log itself (packages/wait-record).
-    // These lines make it visible to whoever ran the command: before them a
-    // run queued for 30 min printed nothing, so an agent could not tell a queue
-    // from a hang.
-    const grantHooks = (pool: GrantPool): GrantHooks => {
-      let waited = false;
-      let window: string | undefined;
-      return {
-        onAdmissionWindow: (text) => {
-          window = text;
-        },
-        onWaitStart: () => {
-          waited = true;
-          deps.log(
-            `Waiting for a host ${pool} slot (every slot open to this ${kind} is taken — ${deps.describeQueue(pool, opId)}${window ? `; ${window}` : ""}). This is a queue, not a hang; the ${kind} starts as soon as a slot frees.`,
-          );
-        },
-        onPromoted: () => {
-          deps.log(
-            `This ${kind} has waited ${Math.round(LOW_PRIORITY_MAX_WAIT_MS / 60_000)} min at low priority — it now competes with main-track ops for the next host ${pool} slot.`,
-          );
-        },
-        onAcquired: (waitMs) => {
-          if (waited)
-            deps.log(
-              `Got a host ${pool} slot after ${Math.round(waitMs / 1000)}s — starting the ${kind}.`,
-            );
-        },
-      };
-    };
     const run = async (): Promise<OutcomeByKind[K]> => {
       if (opts.admitted === false) {
         if (!admission.optional)
@@ -650,9 +694,8 @@ export async function withDirectOp<K extends OpKind>(
       // A kind that is never admitted (`pool: "none"`): recorded only.
       if (admission.pool === "none") return await runUnder(null);
       if (inherited) return await runUnder(inherited);
-      const priority: Priority = opportunistic
-        ? "low"
-        : await deps.priority(kind, isInteractiveOrigin);
+      const priority = await priorityOf(kind);
+      holdsCpu = admission.pool === "cpu";
       const acquireOpts = {
         lane,
         priority,
@@ -664,7 +707,7 @@ export async function withDirectOp<K extends OpKind>(
             {
               ...acquireOpts,
               use: "script",
-              holder: `${kind} ${opts.subject ?? "(unnamed)"} (${slug})`,
+              holder: e2eHolder,
             },
             runUnder,
           )

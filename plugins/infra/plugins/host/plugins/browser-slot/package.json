@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-host-browser-slot",
+  "private": true,
+  "version": "0.0.1",
+  "description": "A script run's `e2e` slot, asked for when the script opens a browser: `./equin run` serves it on a unix socket (serveBrowserSlot) and the e2e harness's withBrowser leases it (leaseBrowserSlot), so a script is admitted by what it does, not by where its file is. A run a slot holder starts shares the holder's slot (shareBrowserSlot), one at a time."
+}

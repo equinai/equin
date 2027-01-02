@@ -42,6 +42,7 @@ import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import {
+  grantPoolOf,
   WAIT_KINDS,
   linePositionText,
   type OpRecord,
@@ -222,7 +223,7 @@ async function liveReason(
 ): Promise<string | null> {
   if (parked.wait.kind !== "host-grant" || parked.op === null)
     return parked.wait.reason;
-  if (parked.op.kind === "e2e") return await e2eHoldersNow();
+  if (grantPoolOf(parked.op) === "e2e") return await e2eHoldersNow();
   return await admissionWindowNow(parked.op.lane ?? "background");
 }
 

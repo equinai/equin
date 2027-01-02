@@ -39,6 +39,7 @@ when writes get shed — not how a slot is taken.
 
 - Description: How much of the shared host machine may I take right now, and is the box still healthy? — the host-wide admission pools (host-admission), the heavy git/filesystem read budget declared through them (host-read-pool), the box's load snapshot (contention), and the 'the box is in trouble' latch plus the shed engine that rides it (duress).
 - Sub-plugins:
+  - **`browser-slot`** [exempt] — A script run's `e2e` slot, asked for when the script opens a browser: `./equin run` serves it on a unix socket (serveBrowserSlot) and the e2e harness's withBrowser leases it (leaseBrowserSlot), so a…
   - **`contention`** [exempt] — Cached, cluster-wide system-contention snapshot (OS load average + Postgres backend counts) stamped onto slow ops.
   - **`duress`** [test helpers] [exempt] [2 sub-plugins] — Duress web presence: registers the shed-engine config (enabled, persist-first-N, buffer caps, flush delay) for Settings → Config. Host-global duress: registers the shed engine's config (enabled…
   - **`host-admission`** [exempt] — Host-admission registry: one place a host-wide concurrency pool comes into existence, wrapping createHostSemaphore with a summed CPU/RAM ceiling and true host occupancy.

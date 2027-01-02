@@ -132,6 +132,8 @@ export const RUNTIME_WITHHELD_ENV = {
   HOST_GRANT:
     "a host CPU admission grant, set by a grant holder for the subprocess it spawns (infra/host/host-admission grant.ts)",
   LANE: "the admission lane of a CLI op, set by the op for the subprocesses it spawns (cli/op-runtime lane.ts)",
+  BROWSER_SLOT:
+    "the unix socket `./equin run` serves its run's browser slot on, set for the script it starts and whatever that starts (infra/host/browser-slot)",
   OP_WAITS:
     "the unix socket a running operation hears its child processes on (their waits, a check pass's count and slow checks), set by that operation in its own env for the processes it starts (packages/wait-record serveChildReports) and gone with it",
   OP_STARTED_BY:
