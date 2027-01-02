@@ -137,9 +137,11 @@ describe("page placeholders — what the DataView draws", () => {
       { key: "page-b", height: "40px" },
       { key: "page-z", height: "60px" },
     ]);
-    // Never a row: drawn through the loading primitive, no field rendered.
+    // Never a row: no field rendered. Released is deferred, not loading.
     const first = view.element("page-a");
-    expect(first.querySelector('[role="status"]')).not.toBeNull();
+    expect(first.hasAttribute("data-deferred")).toBe(true);
+    expect(first.hasAttribute("aria-busy")).toBe(false);
+    expect(first.querySelector('[aria-busy], [role="status"]')).toBeNull();
     expect(first.textContent).toBe("");
     expect(view.drawnRows()).toEqual(items(4, 10).map((r) => r.id));
 
@@ -151,6 +153,21 @@ describe("page placeholders — what the DataView draws", () => {
       first: "page-a",
       last: "c9",
     });
+  });
+
+  it("rows on their way for the first time are loading, not deferred", async () => {
+    const rows = items(0, 10);
+    const paging = consumerPaging<Item>(
+      [],
+      [{ key: "page-z", rows: 3, loading: true }],
+      [],
+    );
+    const view = mount(() => held(rows, paging));
+    await waitFor(() => expect(view.drawnRows()).toHaveLength(10));
+    const first = view.element("page-z");
+    expect(first.getAttribute("aria-busy")).toBe("true");
+    expect(first.hasAttribute("data-deferred")).toBe(false);
+    expect(first.querySelector('[role="status"]')).not.toBeNull();
   });
 
   it("a page released above the viewport is drawn at exactly the room its rows took: nothing moves, nothing is anchored", async () => {

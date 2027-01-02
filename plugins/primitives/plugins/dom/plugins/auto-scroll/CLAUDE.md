@@ -324,7 +324,8 @@ header pane's body; seen by its own box, nothing past the first screen was on
 screen, and a settle fell back to the top, writing 0) (a box that only starts on screen holds content that can land
 above what the reader sees: a transcript's region at the top, its older pages
 landing inside it — stopping there held nothing), skipping loaders
-(`aria-busy`: replaced by the content they stand for), the marker, `inert`
+(`aria-busy`: replaced by the content they stand for), a list's released pages
+(`data-deferred` on a keyed box: the same), the marker, `inert`
 and `aria-hidden` boxes and pinned / out-of-flow ones. Its heir, re-read each
 frame, is the previous keyed row inside a keyed row (a Done row hands over to
 the row above it), else the nearest preceding sibling at any level. A detached

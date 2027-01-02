@@ -1566,6 +1566,10 @@ const { pages, paging } = useLivePagesPaging(conversationsGone, {});
     where they will stay instead of jumping when its rows land. Every grouped view gets it through
     `SectionBody` (the table in its group footer). An e2e walking the rows
     as drawn waits until no `[data-page-placeholder]` is drawn.
+  - **A released page is deferred, not loading**: marked `data-deferred`
+    (`dom/in-view`'s `DEFERRED_ATTR`), so the e2e harness's screen-ready wait
+    ignores it off screen and waits on it on screen; only a `loading`
+    placeholder is `aria-busy`. Check: `e2e/released-pages-ready.ts`.
   - **Anchoring** the residue: the rows box is auto-scroll's `OwnerAnchored`,
     out of browser scroll anchoring (`overflow-anchor: none`) — browser
     anchoring on recycled virtual rows scrolled whole pages. The paging footer
@@ -1573,7 +1577,7 @@ const { pages, paging } = useLivePagesPaging(conversationsGone, {});
     at the list's end pushed them down by its height and paged on and on.
     The scroller is owned (every vertical `<Scroll>`), and the owner keeps the
     reader's row by its key (a focused row first, else the first row on
-    screen; a placeholder is `aria-busy`, so never chosen while a real row
+    screen; a placeholder is passed over, so never chosen while a real row
     shows), finding an undrawn row through the windows' `locate`. A table's
     window region is an empty marker beside its rows: the owner finds a row
     outside every region through the region whose `at(key)` places it
@@ -3608,7 +3612,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
     - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-  - Uses: 213 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 214 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×31
     - `primitives/css/ui-kit` ×21
     - `primitives/data-view/view-core` ×12
@@ -3620,12 +3624,12 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/control-panel` ×4
     - `primitives/css/row` ×4
     - `primitives/css/sticky/stack` ×4
+    - `primitives/loading` ×4
     - `primitives/rank-reorder` ×4
     - `primitives/css/spacing` ×3
     - `primitives/css/text` ×3
     - `primitives/css/toggle-chip` ×3
     - `primitives/kept-state` ×3
-    - `primitives/loading` ×3
     - `primitives/row-actions` ×3
     - `config_v2` ×2
     - `primitives/collapsible` ×2

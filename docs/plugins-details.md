@@ -67509,7 +67509,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
           - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-        - Uses: 213 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 214 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×31
           - `primitives/css/ui-kit` ×21
           - `primitives/data-view/view-core` ×12
@@ -67521,12 +67521,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/control-panel` ×4
           - `primitives/css/row` ×4
           - `primitives/css/sticky/stack` ×4
+          - `primitives/loading` ×4
           - `primitives/rank-reorder` ×4
           - `primitives/css/spacing` ×3
           - `primitives/css/text` ×3
           - `primitives/css/toggle-chip` ×3
           - `primitives/kept-state` ×3
-          - `primitives/loading` ×3
           - `primitives/row-actions` ×3
           - `config_v2` ×2
           - `primitives/collapsible` ×2
@@ -69602,12 +69602,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useInView`
               - `useNear`
           - Cross-plugin:
-            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
+            - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
               - `apps` ×9
-              - `primitives` ×6
+              - `primitives` ×7
               - `conversations` ×4
               - `framework/tooling/e2e-harness/page-ready`
               - `hints`
+              - `infra/mcp/browser`
               - `media/player`
               - `network/live/live-state`
               - `page/editor`
@@ -71476,6 +71477,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `Loading`
           - `RailLoadingMark`
+          - `ShimmerBlock`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --muted`

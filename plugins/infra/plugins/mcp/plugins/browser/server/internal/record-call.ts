@@ -1,5 +1,6 @@
 import { browserRecordingsDir } from "@plugins/debug/plugins/browser-recordings/data-dirs";
 import { openRecording } from "@plugins/debug/plugins/browser-recordings/plugins/writer/core";
+import { DEFERRED_ATTR } from "@plugins/primitives/plugins/dom/plugins/in-view/core";
 import type {
   HostCall,
   HostCallBody,
@@ -11,7 +12,7 @@ import { callHostTool } from "./host-client";
 /**
  * A page-changing call, recorded under its tool call: a one-step recording
  * whose frame is the tab's viewport once the page settled after the call
- * (loaded, painted, nothing `aria-busy`, at most {@link SETTLE_CAP_MS}
+ * (loaded, painted, nothing loading on it, at most {@link SETTLE_CAP_MS}
  * later), so the conversation shows what the agent's action led to.
  *
  * The call runs as three host calls in one run ({@link recordingCalls}): the
@@ -131,7 +132,8 @@ const SETTLE_CAP_MS = 5_000;
 /**
  * Run in the page (a `browser_javascript` body): resolves once the document
  * has loaded and painted its first content, its fonts are ready and no region
- * has been `aria-busy` (the `Loading` primitive's mark) for {@link QUIET_MS} —
+ * has been `aria-busy` (the `Loading` primitive's mark), and no deferred part
+ * (`DEFERRED_ATTR`: drawn once on screen) on screen, for {@link QUIET_MS} —
  * or at the cap, filming whatever is there. Push-based: a MutationObserver re-arms the quiet window;
  * the timers are deadlines, not polls. Every wait is under the cap.
  */
@@ -151,19 +153,36 @@ const SETTLE_SCRIPT = `
       po.observe({ type: "paint", buffered: true });
     }));
   await within(document.fonts.ready);
-  const busy = () => document.querySelector('[aria-busy="true"]') !== null;
+  const deferredOnScreen = new Set();
+  const busy = () => {
+    for (const el of deferredOnScreen)
+      if (!el.isConnected || !el.hasAttribute("${DEFERRED_ATTR}")) deferredOnScreen.delete(el);
+    return deferredOnScreen.size > 0 || document.querySelector('[aria-busy="true"]') !== null;
+  };
   await new Promise((resolve) => {
     let quiet = null;
-    const done = () => { observer.disconnect(); clearTimeout(quiet); clearTimeout(cap); resolve(); };
+    const done = () => { observer.disconnect(); sight.disconnect(); clearTimeout(quiet); clearTimeout(cap); resolve(); };
     const arm = () => {
       clearTimeout(quiet);
       quiet = busy() ? null : setTimeout(done, ${QUIET_MS});
     };
-    const observer = new MutationObserver(arm);
+    // Clipped by their scrollers, as the app's own observer sees them.
+    const sight = new IntersectionObserver((entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) deferredOnScreen.add(e.target);
+        else deferredOnScreen.delete(e.target);
+      arm();
+    });
+    // Observing one already observed does nothing.
+    const watchDeferred = () => {
+      for (const el of document.querySelectorAll("[${DEFERRED_ATTR}]")) sight.observe(el);
+    };
+    const observer = new MutationObserver(() => { watchDeferred(); arm(); });
     observer.observe(document.documentElement, {
-      subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy"],
+      subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy", "${DEFERRED_ATTR}"],
     });
     const cap = setTimeout(done, left());
+    watchDeferred();
     arm();
   });
   // A page that never paints (a download's empty popup) never runs a frame.

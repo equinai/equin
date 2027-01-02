@@ -52,6 +52,20 @@ function Shimmer({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
 }
 
+/**
+ * The picture of `<Loading variant="block">` alone, saying nothing about a
+ * load: for content let go while it is off screen (a DataView's released
+ * page), whose box is marked deferred (`DEFERRED_ATTR`, `dom/in-view`). No
+ * `aria-busy`, no status role: nothing on screen waits for it.
+ */
+export function ShimmerBlock({ className }: { className?: string }) {
+  return (
+    <div className={cn("loading-delayed", className)}>
+      <Shimmer className="size-full" />
+    </div>
+  );
+}
+
 const spinnerClass = cn("size-4", rigidClass());
 
 /**

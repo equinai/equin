@@ -49,6 +49,20 @@ describe("firstOnScreen", () => {
     expect(firstOnScreen(scroller, null, view)).toBe(row);
   });
 
+  it("skips a deferred keyed box (a released page), not a deferred section", () => {
+    const at = (attrs: Record<string, string>) => {
+      const scroller = box(0, 700);
+      const first = box(0, 40, { "data-deferred": "", ...attrs });
+      const row = box(40, 200);
+      scroller.append(first, row);
+      return { found: firstOnScreen(scroller, null, view), first, row };
+    };
+    const page = at({ "data-row-key": "page-0" });
+    expect(page.found).toBe(page.row);
+    const section = at({});
+    expect(section.found).toBe(section.first);
+  });
+
   it("never descends into a nested scroller: it is one box, its rows move with its own offset", () => {
     // An owned pane holding a card whose tree scrolls (max-height), the card
     // straddling the pane's top: a row inside the tree is not the anchor.

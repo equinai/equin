@@ -11,7 +11,8 @@
  * render"). So "settled" is: no visible `aria-busy` region left.
  *
  * A section the app deliberately has not mounted because it is off screen
- * (`MountWhenNear`, marked `DEFERRED_ATTR`) is not loading and is not waited
+ * (`MountWhenNear`), or a list page whose rows it released for the same reason
+ * (both marked `DEFERRED_ATTR`), is not loading and is not waited
  * for. On screen it is about to mount, and is: the app hears of a scroll a
  * frame or more after it, and the mark stays until React has committed.
  */
@@ -67,7 +68,7 @@ export async function busyRegions(scope: Page | Locator): Promise<string[]> {
           done(
             entries
               .filter((e) => e.isIntersecting)
-              .map(() => "a deferred section on screen, not mounted yet"),
+              .map(() => "a deferred part on screen, not drawn yet"),
           ),
         );
         const timer = setTimeout(

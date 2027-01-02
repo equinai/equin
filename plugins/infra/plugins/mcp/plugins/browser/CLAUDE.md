@@ -180,7 +180,7 @@ Files: `services/agent-browser/` (`data-dirs`) — `host.sock`, `host.pid`,
   `debug/browser-recordings`) is recorded under the agent's tool call — the MCP
   context's `toolUseId`, which Claude Code sends in `_meta` — as one step whose
   frame is the tab's viewport once the page settled — loaded, first
-  content painted, nothing `aria-busy`, ≤ 5 s — (`server/internal/record-call.ts`:
+  content painted, nothing `aria-busy`, no `data-deferred` part on screen, ≤ 5 s — (`server/internal/record-call.ts`:
   the settle script and the host's own `browser_screenshot` run in the call's
   run, after it, and the backend that sees the run end writes the recording
   under ITS call's tool-use id). The

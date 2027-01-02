@@ -1,6 +1,6 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 
-export { Loading, RailLoadingMark } from "./internal/loading";
+export { Loading, RailLoadingMark, ShimmerBlock } from "./internal/loading";
 export type { LoadingProps, LoadingVariant } from "./internal/loading";
 
 export default {

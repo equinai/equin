@@ -5,6 +5,7 @@ import {
   watchMutations,
   type AfterLayoutRead,
 } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
+import { DEFERRED_ATTR } from "@plugins/primitives/plugins/dom/plugins/in-view/core";
 import { prefersReducedMotion } from "./reduced-motion";
 
 /** How long a surface takes to reach its new size, and along what curve —
@@ -17,14 +18,17 @@ export const SIZE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
  *  layout are one frame apart; a window resize carries no mutation at all). */
 const CONTENT_WINDOW_MS = 120;
 
+/** What stands in for content: a loader, or a part deferred off screen. */
+const STAND_IN = `[aria-busy="true"], [${DEFERRED_ATTR}]`;
+
 interface Box {
   w: number;
   h: number;
   /** The corner radius as drawn — capped at half the shorter side, so a
    *  pill's `9999px` reads as the half-height it paints. */
   r: number;
-  /** The box held a loading placeholder (an `aria-busy` region — every
-   *  `<Loading>` variant is one): its size is the placeholder's guess, not
+  /** The box held a placeholder ({@link STAND_IN}: an `aria-busy` region —
+   *  every `<Loading>` variant is one — or a deferred part): its size is the placeholder's guess, not
    *  the content's, so the content landing in it lands at once. */
   loading: boolean;
 }
@@ -35,9 +39,7 @@ function measure(el: HTMLElement): Box {
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const r = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-  const loading =
-    el.matches('[aria-busy="true"]') ||
-    el.querySelector('[aria-busy="true"]') !== null;
+  const loading = el.matches(STAND_IN) || el.querySelector(STAND_IN) !== null;
   return { w, h, r: Math.min(r, w / 2, h / 2), loading };
 }
 

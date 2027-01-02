@@ -98,12 +98,13 @@ allowlisting a copy.
     - `useInView`
     - `useNear`
 - Cross-plugin:
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×9
-    - `primitives` ×6
+    - `primitives` ×7
     - `conversations` ×4
     - `framework/tooling/e2e-harness/page-ready`
     - `hints`
+    - `infra/mcp/browser`
     - `media/player`
     - `network/live/live-state`
     - `page/editor`

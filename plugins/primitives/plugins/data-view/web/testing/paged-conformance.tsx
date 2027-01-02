@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
+import { DEFERRED_ATTR } from "@plugins/primitives/plugins/dom/plugins/in-view/core";
 import type {
   DataViewPagePlaceholder,
   DataViewPaging,
@@ -79,7 +80,7 @@ const columns = (dv: PagedDataView, ks: string[]) =>
  * mounted through the real body on a laid-out page (`mountPagedDataView`):
  *
  * - a released page is drawn as ONE placeholder carrying `data-row-key` (its
- *   key) and `data-page-placeholder`, through the loading primitive;
+ *   key) and `data-page-placeholder`, marked deferred and never loading;
  * - the placeholder is exactly the room the released rows took, so nothing
  *   after it moves;
  * - a release writes no scroll (the layout holds the reader by itself);
@@ -133,14 +134,17 @@ export function describePagedConformance(opts: {
   };
 
   describe(`paged conformance — ${view.type}`, () => {
-    it("a released page is one placeholder, marked as a row and drawn as loading", async () => {
+    it("a released page is one placeholder, marked as a row and as deferred, not loading", async () => {
       const r = pagedRead(view, layout, total);
       await r.ready();
       r.release(page);
       expect(r.dv.placeholders().map((p) => p.key)).toEqual(["page-0"]);
       const el = r.dv.element("page-0");
       expect(el.hasAttribute("data-page-placeholder")).toBe(true);
-      expect(el.querySelector('[role="status"]')).not.toBeNull();
+      expect(el.hasAttribute(DEFERRED_ATTR)).toBe(true);
+      expect(el.matches("[aria-busy]")).toBe(false);
+      expect(el.querySelector('[aria-busy], [role="status"]')).toBeNull();
+      expect(el.childElementCount).toBe(1);
       expect(el.textContent).toBe("");
       expect(r.dv.drawnRows()).toEqual(keys(page, total));
     });

@@ -9,6 +9,7 @@
  * top), fractional, as the machine wants them.
  */
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
+import { DEFERRED_ATTR } from "@plugins/primitives/plugins/dom/plugins/in-view/core";
 import type { Candidate, Seen } from "./scroll-owner-machine";
 
 /**
@@ -80,13 +81,17 @@ export function seen(el: Element, view: View): Seen<Element> {
  * `aria-busy` box (every `primitives/loading` variant) stands in for content
  * still to come and is replaced by it, so nobody keeps their place by it (a
  * transcript's older-pages loader at the top: anchored on it, the page that
- * replaced it handed over to the empty sentinel above and nothing held).
+ * replaced it handed over to the empty sentinel above and nothing held). So
+ * does a deferred KEYED box: a list's released page, replaced by its rows. A
+ * deferred section (`MountWhenNear`) is not keyed and keeps its box as it
+ * fills, so it can hold a place.
  */
 function passedOver(el: Element, marker: Element | null): boolean {
   if (el === marker) return true;
   if (el.closest("[inert]") !== null) return true;
   if (el.getAttribute("aria-hidden") === "true") return true;
   if (el.getAttribute("aria-busy") === "true") return true;
+  if (el.hasAttribute(DEFERRED_ATTR) && el.matches(KEYED)) return true;
   return false;
 }
 

@@ -20,7 +20,9 @@ may import no `e2e` barrel — hence a `core/` of its own).
   the fold, scroll to it with `page.mouse.wheel` and wait again (a script's own
   `scrollIntoView` / `scrollTop` is no reader input: the scroll owner puts it
   back). Checks: `e2e/deferred-sections.ts`,
-  and `plugins/stats/e2e/screen-ready.ts` on the real Stats page.
+  `plugins/stats/e2e/screen-ready.ts` on the real Stats page, and
+  `primitives/data-view/e2e/released-pages-ready.ts` on a long list: a page it
+  released off screen is marked the same way.
 - `drawnColorScheme(page)` / `schemeMismatch(wanted, drawn)` — the scheme the
   page DREW: the `--background` of the app covering most of the viewport, on
   its own theme boundary (no app: `<body>`'s, the desktop's canvas), light at

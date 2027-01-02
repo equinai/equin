@@ -27,7 +27,8 @@ Every variant renders `role="status"` + `aria-busy="true"`. It is the page's
 machine-readable "still loading" signal for every surface that loads through
 this primitive (a hand-rolled skeleton is not marked). What is off screen and
 deliberately not mounted is not loading: `MountWhenNear` (`dom/in-view`) marks
-it `data-deferred` instead. The agent browser's recordings wait on it
+it `data-deferred` instead, and so does a DataView its released pages, drawn
+with `ShimmerBlock` (the `block` picture with no loading mark). The agent browser's recordings wait on it
 (`infra/mcp/browser`, `server/internal/record-call.ts`) before filming a call's
 result.
 
@@ -95,6 +96,7 @@ naming the pane, the path and the component path.
   - Exports (values):
     - `Loading`
     - `RailLoadingMark`
+    - `ShimmerBlock`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --muted`
