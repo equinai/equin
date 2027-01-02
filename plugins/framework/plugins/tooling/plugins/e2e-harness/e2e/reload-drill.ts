@@ -69,7 +69,7 @@ export interface ReloadDrillOptions {
    * closed by design (reopen the popover the step typed into).
    */
   restore?: (page: Page) => Promise<void>;
-  /** Only record inside this selector (default: the whole page). */
+  /** Only record inside the first match of this Playwright selector (default: the whole page); no match throws. */
   within?: string;
   /** Wait after the step and after the restore, for writes / restores to land (ms). Default 500. */
   settleMs?: number;
@@ -91,17 +91,17 @@ export async function recordDrillSnapshot(
   page: Page,
   within?: string,
 ): Promise<DrillSnapshot> {
-  const items = await page.evaluate((scopeSelector: string | null) => {
+  // The caller's selector is Playwright's to resolve (it may be one the page's
+  // own `querySelector` cannot parse); one that matches nothing throws.
+  const root = page.locator(within ?? ":root").first();
+  const items = await root.evaluate((el) => {
     const out: { kind: string; key: string; value: string }[] = [];
     out.push({
       kind: "route",
       key: "route",
       value: location.pathname + location.search,
     });
-    const scope: ParentNode =
-      scopeSelector === null
-        ? document
-        : (document.querySelector(scopeSelector) ?? document);
+    const scope: ParentNode = el === document.documentElement ? document : el;
     const counts = new Map<string, number>();
     const nameOf = (el: Element): string => {
       const kept = el.getAttribute("data-kept-name");
@@ -183,7 +183,7 @@ export async function recordDrillSnapshot(
       });
     }
     return out;
-  }, within ?? null);
+  });
   return { items: items as DrillItem[] };
 }
 

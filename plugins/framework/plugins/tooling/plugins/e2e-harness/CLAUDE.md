@@ -341,7 +341,9 @@ moment — how many elements matched the marker and their box, the `aria-busy`
 loaders still up (every `Loading` is one), the requests in flight, the page's
 text — and a caller's `describe(page)` appends what only that app can read
 (the canvas driver lists its frames and their statuses). A one-off flake then
-leaves the reason in the transcript instead of "unknown".
+leaves the reason in the transcript instead of "unknown". Each of these is read on
+its own, for a bounded time: one that fails or never answers says so on its own
+line, and the timeout is still reported with the others.
 
 ## Chromium arrives on demand
 

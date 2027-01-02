@@ -53,7 +53,7 @@ import {
   waitForNetworkIdle,
   ELEMENT_TIMEOUT_MS,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
-import { describeBootStall } from "./boot-diagnosis";
+import { waitForMarker } from "./boot-diagnosis";
 import { withSteadyCaret } from "./steady-caret";
 import { installFakeMicrophone, type FakeMicrophone } from "./fake-microphone";
 
@@ -737,7 +737,7 @@ function assertSamePlaywright(ticket: AttachTicket): void {
 }
 
 export interface BootOptions {
-  /** A selector that proves the app actually rendered. */
+  /** A selector (any Playwright one) that proves the app actually rendered. */
   marker?: string;
   /**
    * How long to wait for `marker` (default `ELEMENT_TIMEOUT_MS`, the measured
@@ -785,34 +785,4 @@ export async function boot(
     await waitForNetworkIdle(page, { timeoutMs: loadMs });
   }
   if (opts.settleMs) await page.waitForTimeout(opts.settleMs);
-}
-
-/**
- * Wait for `marker` to be visible; on a timeout, throw what the page was
- * showing instead (`describeBootStall`) — a bare "waitFor timed out" cannot
- * tell a slow cold boot from a page stuck on something else.
- */
-async function waitForMarker(
-  page: Page,
-  marker: string,
-  timeoutMs: number,
-  describe: BootOptions["describe"],
-): Promise<void> {
-  try {
-    await page
-      .locator(marker)
-      .first()
-      .waitFor({ state: "visible", timeout: timeoutMs });
-  } catch (err) {
-    if (!(err instanceof Error) || err.name !== "TimeoutError") throw err;
-    const seen = await describeBootStall(page, marker, describe).catch(
-      (diagErr: unknown) => [
-        `(could not read the page: ${diagErr instanceof Error ? diagErr.message : String(diagErr)})`,
-      ],
-    );
-    throw new Error(
-      `boot: ${marker} not visible after ${String(timeoutMs)}ms\n  ${seen.join("\n  ")}`,
-      { cause: err },
-    );
-  }
 }
