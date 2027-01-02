@@ -88,7 +88,7 @@ describe("liftToContrast", () => {
 
   it("lifts a deep colour on a dark surface just to the floor, keeping its hue", () => {
     const deep = at("oklch(0.44 0.09 240)");
-    const lifted = liftToContrast(deep, [darkCard], 4.5)!;
+    const lifted = liftToContrast(deep, [{ color: darkCard, min: 4.5 }])!;
     const ratio = contrastRatio(lifted.color, darkCard);
     expect(ratio).toBeGreaterThanOrEqual(4.5);
     expect(ratio).toBeLessThan(4.7);
@@ -97,14 +97,19 @@ describe("liftToContrast", () => {
 
   it("deepens a pale colour on a light surface", () => {
     const pale = at("oklch(0.81 0.1 252)");
-    const deepened = liftToContrast(pale, [lightCard], 3)!;
+    const deepened = liftToContrast(pale, [{ color: lightCard, min: 3 }])!;
     expect(contrastRatio(deepened.color, lightCard)).toBeGreaterThanOrEqual(3);
     expect(deepened.css.startsWith("oklch(0.6")).toBe(true);
   });
 
   it("is undefined when the surfaces sit on both sides of every lightness", () => {
     const mid = at("oklch(0.5 0 0)");
-    expect(liftToContrast(mid, [darkCard, lightCard], 15)).toBeUndefined();
+    expect(
+      liftToContrast(mid, [
+        { color: darkCard, min: 15 },
+        { color: lightCard, min: 15 },
+      ]),
+    ).toBeUndefined();
   });
 });
 

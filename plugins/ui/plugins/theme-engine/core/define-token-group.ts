@@ -21,9 +21,10 @@ export interface TokenGroupField {
   darkDefault?: string;
   /**
    * The contrast this token, a colour drawn ON a surface (text, a chart's
-   * mark), must keep against each surface it is drawn on — a CSS var each
-   * (`--card`, `--background`), read from the same resolved theme, in every
-   * scheme. `text` is 4.5:1, `mark` 3:1 (WCAG 2's text and non-text floors).
+   * mark), must keep against every surface of the theme its role is drawn on
+   * (the tokens declaring `surface`, in any group), in every scheme. `text`
+   * is 4.5:1, `mark` 3:1 (WCAG 2's text and non-text floors); `SURFACE_FLOORS`
+   * says which role each kind of surface holds, and at what ratio.
    *
    * Applied where the theme resolves (`applyContrastFloors`): a value the
    * theme did NOT set for that scheme — the schema default, or a `var()` of a
@@ -34,6 +35,20 @@ export interface TokenGroupField {
    * default floored against the dark surfaces.
    */
   contrastFloor?: ContrastFloor;
+  /**
+   * This token is a fill other colours are drawn on, so every `contrastFloor`
+   * is measured against it. Declared here, on the surface, never listed by the
+   * colours drawn on it: a new surface is measured the day it is declared.
+   *
+   * - `panel`: anything is drawn on it, charts included (the page, a card).
+   * - `well`: words rest on it, never a chart (a code chip's fill, the
+   *   sidebar).
+   * - `highlight`: a row's hovered or selected fill, under words that read on
+   *   the surface below when the row is neither: they keep 3:1 there.
+   *
+   * Not for a fill with its own ink (`primary` and `primaryForeground`).
+   */
+  surface?: SurfaceUse;
   /**
    * The token's least value on a touch device (input-mode's `touch`: a
    * finger, or Touch mode on), in both modes. Every theme's value is raised to
@@ -65,10 +80,27 @@ export type TokenGroupSchema = Record<string, TokenGroupField>;
 /** WCAG 2's floors: 4.5:1 for text, 3:1 for a mark or line (non-text). */
 export const CONTRAST_FLOOR_RATIO = { text: 4.5, mark: 3 } as const;
 
+/** How a surface token is used (`TokenGroupField.surface`). */
+export type SurfaceUse = "panel" | "well" | "highlight";
+
+/**
+ * The ratio a colour of each role keeps on each kind of surface; a role a kind
+ * leaves out is not measured there. Two trade-offs: text on a highlight keeps
+ * 3:1, selected rows included, rather than darkening every link for it; and a
+ * series colour is not held to a highlight, though a small chart can sit in a
+ * hovered row (the spend bar), since that squeezes a ramp's steps together.
+ */
+export const SURFACE_FLOORS: Record<
+  SurfaceUse,
+  Partial<Record<ContrastFloor["role"], number>>
+> = {
+  panel: CONTRAST_FLOOR_RATIO,
+  well: { text: CONTRAST_FLOOR_RATIO.text },
+  highlight: { text: CONTRAST_FLOOR_RATIO.mark },
+};
+
 export interface ContrastFloor {
   role: keyof typeof CONTRAST_FLOOR_RATIO;
-  /** The surfaces it is drawn on, as CSS vars of any group (`--card`). */
-  against: readonly `--${string}`[];
   /**
    * A translucent layer between the colour and every surface (a pressed
    * button's accent tint, `--pressed-marked`): each surface is read with this layer

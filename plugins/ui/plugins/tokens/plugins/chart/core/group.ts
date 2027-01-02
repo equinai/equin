@@ -10,10 +10,10 @@ import { defineTokenGroup } from "@plugins/ui/plugins/theme-engine/core";
  *   chart of a scope agrees. It never follows the accent: an app that wants
  *   its charts in another colour sets this palette in its theme.
  */
-// Every series colour reads as a mark (3:1) on the card and the page it is
-// drawn on, in each scheme — on a theme's own surfaces too, where a value the
-// theme does not set is moved in lightness until it does (`contrastFloor`).
-const MARK = { role: "mark", against: ["--card", "--background"] } as const;
+// Every series colour reads as a mark (3:1) on the theme's panels, in each
+// scheme: a value the theme does not set is moved in lightness until it does
+// (`contrastFloor`).
+const MARK = { role: "mark" } as const;
 
 export const chartGroup = defineTokenGroup("chart", {
   // Every one-series chart's colour: dark enough to read as a line on the

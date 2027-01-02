@@ -52,7 +52,7 @@ describe("defineTokenGroup — a literal colour declares its dark value", () => 
       a: { default: "#123456", darkDefault: "#abcdef" },
       b: {
         default: "oklch(0.5 0.1 240)",
-        contrastFloor: { role: "mark", against: ["--card"] },
+        contrastFloor: { role: "mark" },
       },
       c: { default: "var(--primary)" },
       d: { default: "transparent" },

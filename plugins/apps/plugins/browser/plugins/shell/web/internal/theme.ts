@@ -22,9 +22,6 @@ const LIGHT = {
   LINE: "#dfe2e8",
   // The mockup's hover wash (6 % ink) flattened over the surface.
   HOVER: "#f1f1f2",
-  // The accent as TEXT: the azure darkened to the least lightness that reads
-  // 4.5:1 on the page (the azure itself is 3.68:1 there).
-  ACCENT_TEXT: "oklch(0.572 0.188 259.8)",
 };
 const DARK = {
   CHROME: "#16181d",
@@ -35,9 +32,6 @@ const DARK = {
   INK_3: "#6b717d",
   LINE: "#2e323a",
   HOVER: "#2d3036",
-  // Lifted to the least lightness that reads 4.5:1 on the raised popover
-  // (the azure itself is 3.91:1 there).
-  ACCENT_TEXT: "oklch(0.661 0.181 259.8)",
 };
 
 function palette(p: typeof LIGHT) {
@@ -50,7 +44,6 @@ function palette(p: typeof LIGHT) {
     popoverForeground: p.INK,
     primary: ACCENT,
     primaryForeground: "#ffffff",
-    primaryText: p.ACCENT_TEXT,
     secondary: p.RAISED,
     secondaryForeground: p.INK,
     muted: p.CHROME,

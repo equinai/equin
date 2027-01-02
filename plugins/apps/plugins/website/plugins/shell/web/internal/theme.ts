@@ -102,7 +102,8 @@ const colorPalette = colorPaletteGroup.fragment({
 /**
  * The chart ramp starts at the site's cyan counter-accent — the far end of the
  * headline gradient reads `--chart-1` — and walks
- * toward the azure. On the near-black page every step reads as a mark (3:1),
+ * toward the azure. On the near-black page, its cards and its popups every
+ * step reads as a mark (3:1),
  * so the dark ramp cannot deepen past the azure: chart-5 is the violet at the
  * least lightness that reads, chart-4 the indigo lifted above the azure far
  * enough to stay a step of its own (ΔE OK ≥ 0.06 from every other).
@@ -113,7 +114,7 @@ const chart = chartGroup.fragment({
     "chart-2": "oklch(0.70 0.15 235)",
     "chart-3": AZURE,
     "chart-4": "oklch(0.602 0.19 265)",
-    "chart-5": "oklch(0.502 0.16 268)",
+    "chart-5": "oklch(0.516 0.16 268)",
   },
   light: {
     "chart-1": "oklch(0.62 0.12 211)",

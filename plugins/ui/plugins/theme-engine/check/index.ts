@@ -141,7 +141,7 @@ const contrastFloors: Check = {
       message: `${reported.length} code-theme colour(s) under their contrast floor:\n    ${reported
         .map((m) => `${describeMiss(m)} (${m.plugin})`)
         .join("\n    ")}`,
-      hint: "Change the value in the theme so it reads on its surfaces (text 4.5:1, a mark 3:1), or leave it out so the resolver derives one that does. See plugins/ui/plugins/theme-engine/CLAUDE.md, Contrast floors.",
+      hint: "Change the value in the theme so it reads on the surfaces the theme paints (text 4.5:1, 3:1 under a hover or selected fill; a chart mark 3:1), or leave it out so the resolver derives one that does. See plugins/ui/plugins/theme-engine/CLAUDE.md, Contrast floors.",
     };
   },
 };

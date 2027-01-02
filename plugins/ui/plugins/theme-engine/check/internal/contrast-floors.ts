@@ -87,6 +87,6 @@ export function describeMiss({ themeId, miss }: ThemeFloorMiss): string {
   const where =
     miss.ratio === undefined
       ? ""
-      : ` — ${miss.ratio.toFixed(2)}:1 on ${miss.worstOn ?? "?"}`;
+      : ` — ${miss.ratio.toFixed(2)}:1 on ${miss.worstOn ?? "?"}, needs ${miss.min ?? "?"}:1`;
   return `${themeId}: ${miss.groupId}.${miss.token} (${miss.scheme}) ${miss.reason}, ${miss.value}${where}`;
 }

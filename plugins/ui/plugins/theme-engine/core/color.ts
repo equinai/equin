@@ -379,22 +379,20 @@ function oklchCss(L: number, C: number, H: number, a: number): string {
 
 /**
  * `fg`, moved in lightness (hue kept, chroma kept where the gamut allows) by
- * the least amount that makes it read at `min` against every surface — lighter
+ * the least amount that makes it read on every surface at that surface's `min` — lighter
  * or darker, whichever is the smaller move. `undefined` when no lightness
  * reaches it on all of them (surfaces on both sides of it).
  */
 export function liftToContrast(
   fg: Rgba,
-  surfaces: readonly Rgba[],
-  min: number,
+  surfaces: readonly { color: Rgba; min: number }[],
 ): { css: string; color: Rgba } | undefined {
   const base = oklabToOklch(rgbToOklab(fg));
-  // A hair above the floor, so rounding the written value cannot drop below it.
-  const target = min * 1.01;
   const reads = (L: number) => {
     const { rgb } = atLightness(base, L);
     const c = { ...rgb, a: fg.a };
-    return surfaces.every((s) => contrastRatio(c, s) >= target);
+    // A hair above the floor, so rounding the written value cannot drop below it.
+    return surfaces.every((s) => contrastRatio(c, s.color) >= s.min * 1.01);
   };
   const search = (to: number): number | undefined => {
     if (!reads(to)) return undefined;

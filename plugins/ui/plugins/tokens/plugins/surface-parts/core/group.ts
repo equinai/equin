@@ -75,9 +75,17 @@ export const surfacePartsGroup = defineTokenGroup("surface-parts", {
   partCardBarMinH: { default: "2.25rem", label: "Card bar min height" },
   partCardBarPadY: { default: "var(--space-xs)", label: "Card bar padding Y" },
   partCardRadius: { default: "var(--radius)", label: "Card radius" },
-  partCardFill: { default: "var(--card)", label: "Card fill" },
+  partCardFill: {
+    default: "var(--card)",
+    surface: "panel",
+    label: "Card fill",
+  },
   // A card inside a card.
-  partCardWellFill: { default: "var(--muted)", label: "Card well fill" },
+  partCardWellFill: {
+    default: "var(--muted)",
+    surface: "well",
+    label: "Card well fill",
+  },
   // A washed card (`Part.Card wash`): one fill colour per tone, a tint of
   // the tone's colour over the card fill. A colour, never an image: a sticky
   // band inside the card masks with it.

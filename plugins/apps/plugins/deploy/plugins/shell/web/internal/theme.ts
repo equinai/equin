@@ -21,10 +21,6 @@ const INK = "#ededf0";
 const INK_2 = "#94949e";
 const INK_3 = "#60606a";
 const ACCENT = "#6d5efc";
-// The accent as TEXT (a link, a selected label): the accent's hue lifted to
-// the least lightness that reads 4.5:1 on the panel (the accent itself is
-// 4.18:1 there; still the fill, the ring and chart-1).
-const ACCENT_TEXT = "oklch(0.607 0.219 281.2)";
 const OK = "#3ecf8e";
 const WARN = "#f5a524";
 const BAD = "#f2555a";
@@ -39,7 +35,6 @@ const colorPalette = colorPaletteGroup.fragment(
     popoverForeground: INK,
     primary: ACCENT,
     primaryForeground: "#ffffff",
-    primaryText: ACCENT_TEXT,
     secondary: RAISED,
     secondaryForeground: INK,
     muted: RAISED,

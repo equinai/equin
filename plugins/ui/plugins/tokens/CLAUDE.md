@@ -9,7 +9,7 @@ scale, density, shape, shadows, fonts, and so on. Each group is two plugins:
   whose default is a literal colour must declare its dark value
   (`darkDefault`, the same value written again when it truly is the same) or
   a `contrastFloor` (a colour drawn on a surface: text 4.5:1, a mark 3:1,
-  against the surface vars it sits on) — a type error, and a throw for a
+  against every token declaring `surface`) — a type error, and a throw for a
   spelling the type cannot read. See theme-engine's "Contrast floors". These
   defaults ARE the Default theme: a theme that says nothing about a group
   paints exactly these values. The same descriptor's typed

@@ -6,19 +6,27 @@ import { resolveTheme } from "./resolve-theme";
 import type { Theme } from "./theme";
 
 const palette = defineTokenGroup("floor-test-palette", {
-  background: { default: "oklch(1 0 0)", darkDefault: "oklch(0.145 0 0)" },
-  card: { default: "oklch(1 0 0)", darkDefault: "oklch(0.205 0 0)" },
+  background: {
+    default: "oklch(1 0 0)",
+    darkDefault: "oklch(0.145 0 0)",
+    surface: "panel",
+  },
+  card: {
+    default: "oklch(1 0 0)",
+    darkDefault: "oklch(0.205 0 0)",
+    surface: "panel",
+  },
   primary: {
     default: "oklch(0.44 0.09 240)",
     darkDefault: "oklch(0.44 0.09 240)",
   },
   primaryText: {
     default: "var(--primary)",
-    contrastFloor: { role: "text", against: ["--background", "--card"] },
+    contrastFloor: { role: "text" },
   },
 });
 
-const MARK = { role: "mark", against: ["--card"] } as const;
+const MARK = { role: "mark" } as const;
 const ramp = defineTokenGroup("floor-test-ramp", {
   one: {
     default: "oklch(0.60 0.13 252)",
@@ -118,9 +126,10 @@ describe("contrast floors", () => {
   });
 
   it("lifts what neither set reads with, one token at a time", () => {
-    // A mid-grey card: the light set's `two` and the dark set's `two` both miss.
+    // Mid-grey panels: the light set's `two` and the dark set's `two` both miss.
+    const grey = "oklch(0.45 0 0)";
     const r = resolve(
-      palette.fragment({ light: { card: "oklch(0.45 0 0)" }, dark: {} }),
+      palette.fragment({ light: { background: grey, card: grey }, dark: {} }),
     );
     expect(onCard(r, "light", ramp.id, "two")).toBeGreaterThanOrEqual(3);
     expect(r.belowFloor.filter((m) => m.groupId === ramp.id)).toEqual([]);
@@ -136,17 +145,13 @@ describe("contrast floors", () => {
     expect(r.theme.groups[palette.id]!.dark.primaryText).toBe("var(--primary)");
   });
 
-  it("refuses a floored token used as another's surface", () => {
+  it("refuses a floored token that is itself a surface", () => {
     const bad = defineTokenGroup("floor-test-bad", {
-      inkA: {
-        default: "#000000",
-        darkDefault: "#ffffff",
-        contrastFloor: { role: "text", against: ["--ink-b"] },
-      },
-      inkB: {
+      ink: {
         default: "#ffffff",
         darkDefault: "#000000",
-        contrastFloor: { role: "text", against: ["--card"] },
+        surface: "panel",
+        contrastFloor: { role: "text" },
       },
     });
     expect(() =>
@@ -161,24 +166,217 @@ describe("contrast floors", () => {
   });
 });
 
+describe("the surfaces a floor is measured on", () => {
+  // Text and a data mark of one mid grey: 4.5:1 and 3:1 on white, no spare.
+  const kinds = (over: Record<string, string>) =>
+    defineTokenGroup("floor-test-kinds", {
+      background: {
+        default: over.background ?? "#ffffff",
+        darkDefault: "#ffffff",
+        surface: "panel",
+      },
+      card: {
+        default: over.card ?? over.background ?? "#ffffff",
+        darkDefault: "#ffffff",
+        surface: "panel",
+      },
+      foreground: {
+        default: over.foreground ?? "#111111",
+        darkDefault: "#111111",
+      },
+      muted: {
+        default: over.muted ?? "#ffffff",
+        darkDefault: "#ffffff",
+        surface: "well",
+      },
+      accent: {
+        default: over.accent ?? "#ffffff",
+        darkDefault: "#ffffff",
+        surface: "highlight",
+      },
+      link: { default: "#747474", contrastFloor: { role: "text" } },
+      series: { default: "#929292", contrastFloor: { role: "mark" } },
+    });
+
+  function light(over: Record<string, string>) {
+    const group = kinds(over);
+    const r = resolveTheme(
+      "t",
+      new Map<string, Theme>([
+        ["t", { id: "t", label: "T", source: "built-in", fragments: [] }],
+      ]),
+      [group],
+    );
+    const v = r.theme.groups[group.id]!.light;
+    const on = (fg: string, bg: string) =>
+      contrastRatio(parseColor(v[fg]!)!, parseColor(v[bg]!)!);
+    return { v, on, misses: r.belowFloor.filter((m) => m.scheme === "light") };
+  }
+
+  it("keeps both as written where every surface is the page", () => {
+    const { v, misses } = light({});
+    expect(v.link).toBe("#747474");
+    expect(v.series).toBe("#929292");
+    expect(misses).toEqual([]);
+  });
+
+  it("lifts text for a well, and leaves a series colour no chart draws there", () => {
+    const { v, on, misses } = light({ muted: "#e8e8e8" });
+    expect(on("link", "muted")).toBeGreaterThanOrEqual(4.5);
+    expect(v.series).toBe("#929292");
+    expect(misses).toEqual([]);
+  });
+
+  it("holds text to a mark's ratio on a highlight", () => {
+    // 3.8:1 there: short of text at rest, enough under the pointer.
+    expect(light({ accent: "#e8e8e8" }).v.link).toBe("#747474");
+    const darker = light({ accent: "#b0b0b0" });
+    expect(darker.on("link", "accent")).toBeGreaterThanOrEqual(3);
+    expect(darker.on("link", "accent")).toBeLessThan(3.2);
+  });
+
+  it("leaves out a fill the theme's own text does not read on", () => {
+    // A dark hover with its own pale ink: no accent text is drawn bare on it.
+    const { v, misses } = light({ accent: "#222222" });
+    expect(v.link).toBe("#747474");
+    expect(misses).toEqual([]);
+  });
+
+  it("keeps a well the theme's text is only soft on", () => {
+    // 4:1 for the body text: soft, not lost, so the link is still held there.
+    const { on } = light({ foreground: "#6c6c6c", muted: "#e0e0e0" });
+    expect(on("foreground", "muted")).toBeLessThan(4.5);
+    expect(on("link", "muted")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("never leaves out a panel, whatever the theme's text does there", () => {
+    const { on, v } = light({ foreground: "#f0f0f0", card: "#eeeeee" });
+    expect(v.link).not.toBe("#747474");
+    expect(on("link", "card")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("reads a translucent surface over the page", () => {
+    const { on, v, misses } = light({ muted: "rgb(0 0 0 / 10%)" });
+    expect(v.link).not.toBe("#747474");
+    expect(on("link", "background")).toBeGreaterThan(5);
+    expect(misses).toEqual([]);
+  });
+
+  it("serves the page first where no lightness serves every surface, and says so", () => {
+    // No ink of its own to rule the mid grey out (an unreadable foreground).
+    const { on, misses } = light({
+      foreground: "currentColor",
+      muted: "#666666",
+    });
+    expect(on("link", "background")).toBeGreaterThanOrEqual(4.5);
+    expect(misses).toEqual([
+      expect.objectContaining({
+        token: "link",
+        reason: "unreachable",
+        worstOn: "--muted",
+        min: 4.5,
+      }),
+    ]);
+  });
+});
+
+describe("surfaces no one lightness serves", () => {
+  /** The link's contrast per surface, with one group per token, in any order. */
+  function link(
+    from: string,
+    surfaces: Record<string, [string, "panel" | "well" | "highlight"]>,
+    reversed: boolean,
+  ) {
+    const tokens = Object.entries(surfaces).map(([key, [value, surface]]) =>
+      defineTokenGroup(`floor-test-order-${key}`, {
+        [key]: { default: value, darkDefault: value, surface },
+      }),
+    );
+    const ink = defineTokenGroup("floor-test-order-link", {
+      link: { default: from, contrastFloor: { role: "text" } },
+    });
+    const groups = [...(reversed ? tokens.reverse() : tokens), ink];
+    const r = resolveTheme(
+      "t",
+      new Map<string, Theme>([
+        ["t", { id: "t", label: "T", source: "built-in", fragments: [] }],
+      ]),
+      groups,
+    );
+    const color = parseColor(r.theme.groups[ink.id]!.light.link!)!;
+    return (key: string) =>
+      contrastRatio(color, parseColor(surfaces[key]![0])!);
+  }
+
+  for (const reversed of [false, true]) {
+    const order = reversed ? "groups reversed" : "groups in order";
+
+    it(`serves the page, and no well at a missed card's cost (${order})`, () => {
+      const on = link(
+        "#c64600",
+        {
+          background: ["#f9f06b", "panel"],
+          card: ["#0a0a0a", "panel"],
+          muted: ["#b0a840", "well"],
+        },
+        reversed,
+      );
+      expect(on("background")).toBeGreaterThanOrEqual(4.5);
+      // Just to the page's floor: the darker well would take it past 6:1.
+      expect(on("background")).toBeLessThan(4.7);
+    });
+
+    it(`serves the page before a panel named ahead of it (${order})`, () => {
+      const on = link(
+        "#777777",
+        {
+          zone: ["#ffffff", "panel"],
+          background: ["#ffffff", "panel"],
+          area: ["#666666", "panel"],
+        },
+        reversed,
+      );
+      expect(on("background")).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it(`picks between two panels by name, aliases included (${order})`, () => {
+      const on = link(
+        "#777777",
+        {
+          background: ["#757575", "panel"],
+          card: ["#ffffff", "panel"],
+          popover: ["#000000", "panel"],
+          // The popover's colour under the first name of all: dark wins.
+          area: ["#000000", "panel"],
+        },
+        reversed,
+      );
+      expect(on("area")).toBeGreaterThan(15);
+    });
+  }
+});
+
 describe("a floor over a translucent layer", () => {
   // White ground, a 14% accent tint laid on it, and an accent text that reads
   // at 4.5:1 on the bare white but not on the tint.
   const tinted = defineTokenGroup("floor-test-tinted", {
-    background: { default: "oklch(1 0 0)", darkDefault: "oklch(1 0 0)" },
+    background: {
+      default: "oklch(1 0 0)",
+      darkDefault: "oklch(1 0 0)",
+      surface: "panel",
+    },
     tint: {
       default: "color-mix(in oklab, oklch(0.55 0.2 260) 14%, transparent)",
       darkDefault: "color-mix(in oklab, oklch(0.55 0.2 260) 14%, transparent)",
     },
     bare: {
       default: "oklch(0.54 0.2 260)",
-      contrastFloor: { role: "text", against: ["--background"] },
+      contrastFloor: { role: "text" },
     },
     onTint: {
       default: "oklch(0.54 0.2 260)",
       contrastFloor: {
         role: "text",
-        against: ["--background"],
         over: "--tint",
       },
     },
@@ -218,14 +416,18 @@ describe("a floor over a translucent layer", () => {
 
   it("refuses a floored token as the layer", () => {
     const bad = defineTokenGroup("floor-test-bad-layer", {
-      background: { default: "oklch(1 0 0)", darkDefault: "oklch(1 0 0)" },
+      background: {
+        default: "oklch(1 0 0)",
+        darkDefault: "oklch(1 0 0)",
+        surface: "panel",
+      },
       a: {
         default: "oklch(0.5 0.1 260)",
-        contrastFloor: { role: "text", against: ["--background"] },
+        contrastFloor: { role: "text" },
       },
       b: {
         default: "oklch(0.5 0.1 260)",
-        contrastFloor: { role: "text", against: ["--background"], over: "--a" },
+        contrastFloor: { role: "text", over: "--a" },
       },
     });
     const themes = new Map<string, Theme>([

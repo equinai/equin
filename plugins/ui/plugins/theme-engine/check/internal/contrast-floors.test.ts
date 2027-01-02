@@ -6,11 +6,11 @@ import { defineTheme } from "../../core/theme";
 import { themeFloorMisses } from "./contrast-floors";
 
 const palette = defineTokenGroup("check-floor-palette", {
-  card: { default: "#ffffff", darkDefault: "#111111" },
+  card: { default: "#ffffff", darkDefault: "#111111", surface: "panel" },
   link: {
     default: "#2050c0",
     darkDefault: "#90b0ff",
-    contrastFloor: { role: "text", against: ["--card"] },
+    contrastFloor: { role: "text" },
   },
 });
 

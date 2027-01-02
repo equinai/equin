@@ -16,10 +16,7 @@ import { defineTokenGroup } from "@plugins/ui/plugins/theme-engine/core";
  * and the dark card alike, and the floor below keeps it so on a theme's own
  * surfaces (`contrastFloor`, derived per scheme).
  */
-const SPEND_FLOOR = {
-  role: "mark",
-  against: ["--card", "--background"],
-} as const;
+const SPEND_FLOOR = { role: "mark" } as const;
 
 export const spendPaletteGroup = defineTokenGroup("spend-palette", {
   "spend-1": {

@@ -130,10 +130,29 @@ The theme's contrast floors are then enforced (below).
 A colour that sits ON a surface (text, a chart's mark) cannot share one value
 across schemes and stay readable, and a `var()` of a fill (`primaryText:
 var(--primary)`, the button colour) reads on whatever surface the theme
-paints, or not. So a token may declare `contrastFloor: { role, against }`
-(`defineTokenGroup`): `text` 4.5:1 or `mark` 3:1 (WCAG 2), against the CSS
-vars of the surfaces it is drawn on (`--background`, `--card`, `--popover`;
-any group's). `resolveTheme` enforces it on the merged values, per scheme
+paints, or not. So a token may declare `contrastFloor: { role }`
+(`defineTokenGroup`): `text` 4.5:1 or `mark` 3:1 (WCAG 2; a data mark, a
+chart's series). It names no surface: a token that IS one says so
+(`surface`, in any group), and every floor is measured on all of them that its
+role is drawn on (`SURFACE_FLOORS`):
+
+| `surface` | what is drawn on it | text | mark |
+|---|---|---|---|
+| `panel` | anything, charts included (page, card, popover) | 4.5 | 3 |
+| `well` | words, never a chart (`muted`: a code chip; the sidebar) | 4.5 | not measured |
+| `highlight` | a hovered or selected row's fill, over a surface its words already read on | 3 | not measured |
+
+**A new fill that colours are drawn bare on declares its `surface`**; nothing
+catches one left out. A translucent one is read over `--background`. A well or
+highlight the theme's own `--foreground` is lost on (under 3:1) is skipped: it
+carries an ink of its own (Chord's gold hover, the light sidebar default under
+a dark-only theme's unused light scheme). Panels are never skipped.
+
+Two trade-offs: accent text on a selected row, which stays on screen, is held
+to 3:1 like a hovered one; and a chart's series is not measured on a highlight,
+where a small one can sit (the spend bar in a hovered row).
+
+`resolveTheme` enforces it on the merged values, per scheme
 (`applyContrastFloors`; the colour arithmetic is `core/color.ts`, so the
 server's first frame and the browser agree):
 
@@ -141,14 +160,18 @@ server's first frame and the browser agree):
   token the theme did set) that misses: the group's unset floored tokens first
   take the schema's set for the OTHER scheme when that one misses on fewer —
   a theme painting dark surfaces in its light scheme wears the dark ramp, all
-  of it, so a ramp is never squeezed onto one lightness. What still misses is
+  of it, rather than its light steps squeezed together. What still misses is
   moved in lightness, hue kept, by the least amount that reads on all its
-  surfaces, written as `oklch(…)`. A value that already reads is painted as
-  written (`var(--primary)` stays a `var()`).
+  surfaces, written as `oklch(…)`; where no lightness reads on all of them,
+  on the page, then on each surface that can join (panels, wells, highlights:
+  once one is left out, no lesser kind is served). A value that already reads
+  is painted as written (`var(--primary)` stays a `var()`).
 - **A value the theme set itself** is kept as written; under its floor it is
-  a miss.
+  a miss. A theme whose accent text is only its `primary` made readable sets
+  no `primaryText`: the derived value is the nearest one that reads.
 - Misses are `belowFloor` on the resolution: set below, unreachable, or
-  unmeasurable (`currentColor`, a translucent surface). For a CODE theme they
+  unmeasurable (`currentColor`; a translucent surface whose page is itself
+  unreadable is not measured at all). For a CODE theme they
   fail the `theme-engine:contrast-floors` check, which resolves every
   contributed theme and fixed theme over every contributed token group; a
   theme kept under its floor for now is a `debt` exemption in its plugin's
@@ -162,7 +185,9 @@ spellings (`#…`, `oklch(…`, `rgb…`, …), a throw in `defineTokenGroup` fo
 other colour `parseColor` reads. `transparent` and a `var()` / mix of tokens
 are already per scheme.
 
-Not covered: a sub-theme's values are painted as written (no resolution, no
+Not covered: a tint of a colour under its own words (a `primary` Badge's
+15% wash) is not a surface; only a pair of tokens with `over` is measured on
+one (`pressedMarked`). A sub-theme's values are painted as written (no resolution, no
 surfaces), and a theme's color adjustment is applied after the floors.
 
 **A code theme carries its groups.** The groups a scope paints and resolves
@@ -528,6 +553,7 @@ the `""` entry.
     - `ResolvedTheme`
     - `SkippedThemeValue`
     - `SubTheme`
+    - `SurfaceUse`
     - `Theme`
     - `ThemeId`
     - `ThemePaintSelection`

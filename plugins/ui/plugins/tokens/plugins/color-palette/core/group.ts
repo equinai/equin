@@ -4,6 +4,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   background: {
     default: "oklch(1 0 0)",
     darkDefault: "oklch(0.145 0 0)",
+    surface: "panel",
     label: "Background",
   },
   foreground: {
@@ -14,6 +15,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   card: {
     default: "oklch(1 0 0)",
     darkDefault: "oklch(0.205 0 0)",
+    surface: "panel",
     label: "Card",
   },
   cardForeground: {
@@ -24,6 +26,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   popover: {
     default: "oklch(1 0 0)",
     darkDefault: "oklch(0.205 0 0)",
+    surface: "panel",
     label: "Popover",
   },
   popoverForeground: {
@@ -54,6 +57,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   muted: {
     default: "oklch(0.97 0 0)",
     darkDefault: "oklch(0.269 0 0)",
+    surface: "well",
     label: "Muted surface",
   },
   mutedForeground: {
@@ -71,6 +75,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   accent: {
     default: "oklch(0.97 0 0)",
     darkDefault: "oklch(0.269 0 0)",
+    surface: "highlight",
     label: "Accent",
   },
   accentForeground: {
@@ -143,7 +148,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // dark enough for a near-white label at 4.5:1 is too dark to read at 4.5:1
   // on a dark surface, and a pale fill too light on a light one. So it
   // follows the fill (`var(--primary)`) under a text contrast floor against
-  // the surfaces text sits on: wherever the fill does not read there, in
+  // the theme's surfaces: wherever the fill does not read there, in
   // either scheme, the resolved value is the fill's hue moved in lightness by
   // the least amount that does (the default theme's dark L 0.44 primary reads
   // as a lifted blue). A theme that sets it itself keeps its value.
@@ -151,7 +156,6 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "var(--primary)",
     contrastFloor: {
       role: "text",
-      against: ["--background", "--card", "--popover"],
     },
     label: "Primary as text",
   },
@@ -177,6 +181,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // hover and selection alike; a theme sets it to separate the two tiers.
   selected: {
     default: "var(--accent)",
+    surface: "highlight",
     label: "Selected row",
   },
   // A selected row's text — a `Row`, a tree row, a table row: one tier, so
@@ -240,6 +245,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // without moving the selected rows of its lists and trees.
   popoverHover: {
     default: "var(--selected)",
+    surface: "highlight",
     label: "Popover row hover",
   },
   // The current row's fill INSIDE a floating panel (a `selected` row in a
@@ -251,6 +257,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // sets it to tell the current row apart from the hovered one.
   popoverSelected: {
     default: "var(--popover-hover)",
+    surface: "highlight",
     label: "Popover selected row",
   },
   // The backdrop a modal lays over the page under it (a sheet's, a dialog's).
@@ -367,6 +374,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // The user's message card in a conversation thread.
   messageCard: {
     default: "var(--background)",
+    surface: "panel",
     label: "Message card",
   },
   messageCardBorder: {
@@ -415,6 +423,7 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   // A collapsible transcript card: a tool call, a thinking block, a hook row.
   threadCard: {
     default: "color-mix(in oklab, var(--muted) 20%, transparent)",
+    surface: "well",
     label: "Thread card",
   },
   threadCardBorder: {
@@ -452,7 +461,6 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "var(--secondary-foreground)",
     contrastFloor: {
       role: "text",
-      against: ["--background", "--card", "--popover"],
       over: "--pressed",
     },
     label: "Pressed button text",
@@ -473,7 +481,6 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "var(--primary-text)",
     contrastFloor: {
       role: "text",
-      against: ["--background", "--card", "--popover"],
       over: "--pressed-marked",
     },
     label: "Marked button text",

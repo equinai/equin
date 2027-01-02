@@ -4,6 +4,7 @@ export const sidebarPaletteGroup = defineTokenGroup("sidebar-palette", {
   sidebar: {
     default: "oklch(0.965 0 0)",
     darkDefault: "oklch(0.205 0 0)",
+    surface: "well",
     label: "Sidebar",
   },
   sidebarForeground: {
@@ -29,6 +30,7 @@ export const sidebarPaletteGroup = defineTokenGroup("sidebar-palette", {
   sidebarAccent: {
     default: "oklch(0.94 0 0)",
     darkDefault: "oklch(0.269 0 0)",
+    surface: "highlight",
     label: "Sidebar accent",
   },
   sidebarAccentForeground: {
@@ -43,6 +45,7 @@ export const sidebarPaletteGroup = defineTokenGroup("sidebar-palette", {
   // hover) sets these.
   sidebarActive: {
     default: "var(--sidebar-accent)",
+    surface: "highlight",
     label: "Sidebar current row",
   },
   sidebarActiveForeground: {

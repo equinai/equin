@@ -35,9 +35,6 @@ const LIGHT = {
   meh: "#b7791f", // --meh
   fill: "#3fa58a", // --fill
   shadow: "0 1px 2px rgba(40,30,10,.05), 0 8px 28px rgba(40,30,10,.07)", // --shadow
-  // The accent as TEXT: the persimmon darkened to the least lightness that
-  // reads 4.5:1 on the page (the mockup's #e4572e is 3.27:1 there).
-  accentText: "oklch(0.557 0.184 36.5)",
 };
 
 const DARK = {
@@ -53,7 +50,6 @@ const DARK = {
   meh: "#e9b949", // --meh
   fill: "#3fa58a", // --fill
   shadow: "0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35)", // --shadow
-  accentText: ACCENT, // reads on the dark page as the mockup draws it
 };
 
 /**
@@ -74,7 +70,6 @@ function palette(c: typeof LIGHT) {
     popoverForeground: c.ink,
     primary: ACCENT,
     primaryForeground: "#ffffff",
-    primaryText: c.accentText,
     secondary: c.sunk,
     secondaryForeground: c.ink,
     muted: c.sunk,
