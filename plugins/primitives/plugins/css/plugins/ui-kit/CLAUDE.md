@@ -1023,23 +1023,23 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useSingleLine`
     - `WithTooltip`
 - Cross-plugin:
-  - Uses tokens: 537 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 539 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×153
-    - `ui/tokens/density` ×111
+    - `ui/tokens/density` ×112
     - `ui/tokens/color-palette` ×86
     - `ui/tokens/type-scale` ×56
     - `ui/tokens/sidebar-metrics` ×27
     - `ui/tokens/overlay` ×23
     - `ui/tokens/shape` ×19
     - `ui/tokens/sidebar-palette` ×19
-    - `ui/tokens/shadow` ×14
+    - `ui/tokens/shadow` ×15
     - `ui/tokens/categorical` ×11
     - `ui/tokens/material` ×7
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×5
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 551 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×152
+  - Imported by: 553 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×153
     - `primitives` ×124
     - `conversations` ×56
     - `page` ×27
@@ -1065,6 +1065,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `backup` ×2
     - `layouts` ×2
     - `map` ×2
+    - `media` ×2
     - `screenshot` ×2
     - `search` ×2
     - `stats` ×2
@@ -1072,7 +1073,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `audience/developer-mark`
     - `code-explorer/commit-detail`
     - `history/dialog`
-    - `media/player`
     - `music/chord-box`
     - `network/live/live-state`
     - `tag-tree/picker`

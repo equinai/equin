@@ -103,8 +103,9 @@ Exhibit: `flashcards-toki-pona/faces` (every face at every size).
   - Uses:
     - `apps/flashcards/decks.Flashcards`
     - `primitives/css/text.Text`
+    - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/dom/speech-synthesis.speechSupport`
-    - `ui/icons.Icon`
+    - `primitives/icon-button.IconButton`
 - Server:
   - Contributes:
     - `flashcards.field-type` "sitelen-pona"
@@ -147,9 +148,7 @@ Exhibit: `flashcards-toki-pona/faces` (every face at every size).
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --primary`
     - `ui/tokens/font-family --font-sans`
     - `ui/tokens/font-family --font-serif`
   - Imported by: `apps/website/demos/workspace/story`

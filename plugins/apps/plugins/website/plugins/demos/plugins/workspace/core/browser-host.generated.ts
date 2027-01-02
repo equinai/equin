@@ -619,6 +619,7 @@ export const browserHost = {
     "map.world-atlas",
     "media.image-gen.images",
     "media.media-session",
+    "media.play-button",
     "media.player",
     "media.speech",
     "music.ambient",

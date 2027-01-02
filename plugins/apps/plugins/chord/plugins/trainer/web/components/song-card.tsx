@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { LoopCandidate } from "@plugins/apps/plugins/chord/plugins/song-index/core";
 import { SoundChannelControl } from "@plugins/apps/plugins/chord/plugins/piano/web";
+import { PlayButton } from "@plugins/media/plugins/play-button/web";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
-import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
@@ -11,11 +11,6 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
-import { symbol } from "@plugins/ui/plugins/icons/core";
-import { Icon } from "@plugins/ui/plugins/icons/web";
-
-const pauseIcon = symbol("pause");
-const playArrowIcon = symbol("play-arrow");
 
 /**
  * The song on screen: the YouTube player (small, 16:9, where the mockup has
@@ -94,21 +89,12 @@ export function SongCard({
         </Fill>
         <SoundChannelControl channel="song" />
         <Line className={cn(rigidClass(), "gap-sm")}>
-          <button
-            type="button"
-            className="chord-play"
-            aria-label={playing ? "Pause" : "Play"}
+          <PlayButton
+            playing={playing}
+            shortcut="space"
             disabled={!canPlay}
-            onClick={onTogglePlay}
-          >
-            <Center as="span" className="size-full">
-              {playing ? (
-                <Icon icon={pauseIcon} />
-              ) : (
-                <Icon icon={playArrowIcon} />
-              )}
-            </Center>
-          </button>
+            onToggle={onTogglePlay}
+          />
           <Button variant={checked ? "default" : "outline"} onClick={onNext}>
             Next song <Kbd>↵</Kbd>
           </Button>

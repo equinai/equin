@@ -83,6 +83,12 @@ const group = defineTokenGroup("shadow", {
     default: "var(--shadow-cover)",
     label: "Shadow primary action",
   },
+  // The same disc while it plays (`media/play-button`): default the resting
+  // shadow. Sonata's casts a light of the accent instead.
+  "shadow-primary-action-playing": {
+    default: "var(--shadow-primary-action)",
+    label: "Shadow primary action, playing",
+  },
   // A track segmented control's picked segment (`shadow-segment-on`), under
   // its `segmentOnRing`. Default none (a transparent zero shadow, so it
   // composes in a shadow list): the pick sits flush in the track; a theme

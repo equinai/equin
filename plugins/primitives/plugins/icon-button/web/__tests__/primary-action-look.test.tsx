@@ -28,10 +28,12 @@ describe("PrimaryActionLook — the slot owns the round button", () => {
     expect(cls).toContain("shadow-cast-primary-action");
     expect(cls).toContain("control-icon-primary-action");
     expect(cls).toContain("border-edge-primary-action");
+    expect(cls).toContain(":size-primary-action-icon");
     // The tokens replace the default variant's paint and the density's box.
     expect(cls.split(" ")).not.toContain("bg-primary");
     expect(cls.split(" ")).not.toContain("text-primary-foreground");
     expect(cls.split(" ")).not.toContain("control-icon-lg");
+    expect(cls).not.toContain(":size-control-icon-lg");
     expect(cls.split(" ")).not.toContain("border");
     expect(cls.split(" ")).not.toContain("[a]:hover:bg-primary/80");
   });

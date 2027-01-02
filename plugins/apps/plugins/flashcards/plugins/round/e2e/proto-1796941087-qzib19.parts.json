@@ -3394,7 +3394,7 @@
       "scene": "ask-toki",
       "label": "reply row play",
       "mock": ".m-ai .gl .spk",
-      "app": ".fc-ask-ai .fc-tp-spk",
+      "app": ".fc-ask-ai .fc-tp-gl button",
       "props": [
         "x",
         "width",
@@ -3407,7 +3407,7 @@
       "scene": "ask-toki",
       "label": "reply row play icon",
       "mock": ".m-ai .gl .spk svg",
-      "app": ".fc-ask-ai .fc-tp-spk svg",
+      "app": ".fc-ask-ai .fc-tp-gl button svg",
       "props": [
         "width",
         "height",

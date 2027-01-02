@@ -1,7 +1,8 @@
 import type { ReactElement } from "react";
 import { speechSupport } from "@plugins/primitives/plugins/dom/plugins/speech-synthesis/web";
+import { ControlSizeProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import { Icon } from "@plugins/ui/plugins/icons/web";
 import { sitelenPonaText } from "../../core";
 import { declareNasinNanpa } from "../internal/font";
 import "./toki-pona-ask.css";
@@ -22,8 +23,8 @@ const drawable = (text: string) =>
 
 /**
  * One row of an agent's reply (the prototype's `.gl`): the text in sitelen
- * pona, the words in italics with their English under them, and a play
- * button that reads the words aloud. `big`: the row stands alone (the
+ * pona, the words in italics with their English under them, and a
+ * speaker button that reads the words aloud. `big`: the row stands alone (the
  * prototype's `.gl.big`, a glyph to look at).
  */
 export function TokiPonaAskLine({
@@ -45,24 +46,27 @@ export function TokiPonaAskLine({
         <i>{text}</i>
         <small>{gloss}</small>
       </span>
-      <button
-        type="button"
-        className="fc-tp-spk"
-        aria-label="Listen"
-        title={
-          speech.kind === "supported" ? "Listen" : "This browser cannot speak"
-        }
-        disabled={speech.kind !== "supported"}
-        onClick={() => {
-          if (speech.kind !== "supported") return;
-          speech.cancel();
-          // Toki Pona's letters read as in Italian: an Italian voice says
-          // the words close to how they sound.
-          speech.speak(toki, { lang: "it-IT", rate: 0.85 });
-        }}
-      >
-        <Icon icon={speakerIcon} />
-      </button>
+      <ControlSizeProvider size="sm">
+        <IconButton
+          icon={speakerIcon}
+          label="Listen"
+          tooltip={
+            speech.kind === "supported"
+              ? undefined
+              : "This browser cannot speak"
+          }
+          variant="secondary"
+          className="rounded-full"
+          disabled={speech.kind !== "supported"}
+          onClick={() => {
+            if (speech.kind !== "supported") return;
+            speech.cancel();
+            // Toki Pona's letters read as in Italian: an Italian voice says
+            // the words close to how they sound.
+            speech.speak(toki, { lang: "it-IT", rate: 0.85 });
+          }}
+        />
+      </ControlSizeProvider>
     </div>
   );
 }

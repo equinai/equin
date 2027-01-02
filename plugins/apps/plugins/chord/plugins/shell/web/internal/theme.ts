@@ -2,6 +2,8 @@ import { both, defineTheme } from "@plugins/ui/plugins/theme-engine/core";
 import { colorPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/color-palette/core";
 import { chordPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/chord-palette/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
+import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
+import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
 import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 
 // The mockup's "onyx" palette (proto-1789461303-updb): neutral blacks, and
@@ -120,6 +122,21 @@ const surfaceParts = surfacePartsGroup.fragment(
 );
 
 /**
+ * The song card's round Play: a 48px disc of the filled button's grey with a
+ * 24px glyph, flat, its hairline drawn inside it.
+ */
+const density = densityGroup.fragment(
+  both({
+    primaryActionSize: "3rem",
+    primaryActionIcon: "1.5rem",
+    primaryActionBorder: "0px",
+  }),
+);
+const shadow = shadowGroup.fragment(
+  both({ "shadow-primary-action": "inset 0 0 0 1px var(--input)" }),
+);
+
+/**
  * The Chord app's own theme — dark only. Selected for the app in
  * `config/ui/theme-engine/@app/chord/theme.jsonc`. A group it does not mention
  * paints that group's schema defaults.
@@ -127,5 +144,12 @@ const surfaceParts = surfacePartsGroup.fragment(
 export const chordTheme = defineTheme({
   id: "chord",
   label: "Chord",
-  fragments: [colorPalette, chordPalette, fontFamily, surfaceParts],
+  fragments: [
+    colorPalette,
+    chordPalette,
+    fontFamily,
+    surfaceParts,
+    density,
+    shadow,
+  ],
 });

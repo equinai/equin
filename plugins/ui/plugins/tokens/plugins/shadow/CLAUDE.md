@@ -53,22 +53,23 @@ length are not followed.
   - Uses tokens:
     - `ui/tokens/color-palette --popover`
     - `ui/tokens/color-palette --primary-action`
-  - Tokens used by: 69 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×30
+  - Tokens used by: 71 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×31
     - `primitives` ×16
     - `ui` ×7
     - `page` ×3
     - `apps-core` ×2
     - `map` ×2
+    - `media` ×2
     - `screenshot` ×2
     - `tasks` ×2
     - `conversations/conversation-view/jsonl-viewer/tool-call/task-tools`
     - `framework/web-sdk`
     - `hints`
-    - `media/player`
     - `reports/ring-cut`
   - Imported by:
     - `apps-core/chrome-theme`
+    - `apps/chord/shell`
     - `apps/deploy/shell`
     - `apps/desktop/shell`
     - `apps/flashcards/shell`
@@ -80,6 +81,7 @@ length are not followed.
     - `apps/pages/shell`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`
+    - `apps/sonata/transport-bar`
     - `apps/website/shell`
     - `hints`
     - `media/player`

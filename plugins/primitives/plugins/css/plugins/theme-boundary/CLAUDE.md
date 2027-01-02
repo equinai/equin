@@ -234,8 +234,8 @@ the code:
   - Uses tokens:
     - `ui/tokens/sidebar-palette --sidebar`
     - `ui/tokens/sidebar-palette --sidebar-accent`
-  - Imported by: 43 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×18
+  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×19
     - `apps-core` ×8
     - `primitives` ×4
     - `conversations` ×2

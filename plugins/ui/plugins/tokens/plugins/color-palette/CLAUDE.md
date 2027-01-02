@@ -17,8 +17,8 @@
     - `colorPaletteGroup`
     - `DEFAULT_DARK_PRIMARY_TEXT`
 - Cross-plugin:
-  - Tokens used by: 635 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×157
+  - Tokens used by: 637 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×158
     - `conversations` ×101
     - `primitives` ×93
     - `debug` ×45
@@ -43,6 +43,7 @@
     - `backup` ×2
     - `code-explorer` ×2
     - `config_v2` ×2
+    - `media` ×2
     - `music` ×2
     - `screenshot` ×2
     - `search` ×2
@@ -51,14 +52,13 @@
     - `framework/web-core`
     - `integrations/google-maps`
     - `layouts/miller`
-    - `media/player`
     - `network/live/live-state`
     - `release/runs-arm`
     - `runs`
     - `tag-tree/picker`
     - `wish`
-  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×22
+  - Imported by: 31 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×23
     - `apps-core` ×2
     - `ui` ×2
     - `companions/panel`

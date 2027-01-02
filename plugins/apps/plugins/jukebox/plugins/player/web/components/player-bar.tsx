@@ -22,15 +22,13 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { PlayButton } from "@plugins/media/plugins/play-button/web";
 import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import {
   Button,
   ControlSizeProvider,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import {
-  IconButton,
-  PrimaryActionLook,
-} from "@plugins/primitives/plugins/icon-button/web";
+import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
@@ -56,8 +54,6 @@ import { LiveSong, SongLink } from "./song-link";
 
 const previousIcon = symbol("skip-previous");
 const nextIcon = symbol("skip-next");
-const playIcon = symbol("play-arrow");
-const pauseIcon = symbol("pause");
 const queueIcon = symbol("queue-music");
 const autoplayIcon = symbol("all-inclusive");
 const saveIcon = symbol("add");
@@ -172,7 +168,6 @@ export function PlayerBar(): ReactNode {
           transport={
             <TransportButtons
               playing={transport.playingAnywhere}
-              playLabel={transport.playingAnywhere ? "Pause" : "Play"}
               onPlay={transport.toggle}
               transport={transport}
             />
@@ -368,7 +363,8 @@ function TransportButtons({
   transport,
 }: {
   playing: boolean;
-  playLabel: string;
+  /** What Play starts, when not simply "Play". */
+  playLabel?: string;
   /** Null: what Play starts is not known yet. */
   onPlay: (() => void) | null;
   transport: JukeboxTransport;
@@ -381,14 +377,12 @@ function TransportButtons({
         className={skipInk}
         onClick={transport.previous}
       />
-      <PrimaryActionLook>
-        <IconButton
-          icon={playing ? pauseIcon : playIcon}
-          label={playLabel}
-          disabled={onPlay === null}
-          onClick={onPlay ?? undefined}
-        />
-      </PrimaryActionLook>
+      <PlayButton
+        playing={playing}
+        playLabel={playLabel}
+        disabled={onPlay === null}
+        onToggle={() => onPlay?.()}
+      />
       <IconButton
         icon={nextIcon}
         label="Next"

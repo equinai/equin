@@ -928,6 +928,9 @@
  * cover's) — `icon-button`'s `PrimaryActionLook`. Not named `shadow-primary-action`:
  * Tailwind would read that as a shadow colour (`--color-primary-action`) too. */
 @utility shadow-cast-primary-action { --tw-shadow: var(--shadow-primary-action); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); } /* twmerge: extend shadow */
+/* The same disc while it plays (`--shadow-primary-action-playing`, default the
+ * resting one) — `media/play-button`. */
+@utility shadow-cast-primary-action-playing { --tw-shadow: var(--shadow-primary-action-playing); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); } /* twmerge: extend shadow */
 
 /* ── DataView token group (`tokens/data-view`) ─────────────────────────────
  * One utility per metric a DataView part reads, each the token of the same
@@ -1699,6 +1702,8 @@
  * read that as a border colour (`--color-primary-action`) too. */
 @utility control-icon-primary-action { height: var(--primary-action-size); width: var(--primary-action-size); } /* twmerge: sg-control-icon */
 @utility border-edge-primary-action { border-width: var(--primary-action-border); } /* twmerge: extend border-w */
+/* Its glyph (`--primary-action-icon`, default the `lg` control's). */
+@utility size-primary-action-icon { width: var(--primary-action-icon); height: var(--primary-action-icon); } /* twmerge: extend size */
 /* The touch hit area: on touch (the `touch:` variant) every control a
  * `control-*` / `control-icon-*` utility sizes — Button, IconButton, the fields,
  * every segment — and every element marked `hit-area` (a checkbox, a switch, a

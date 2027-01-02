@@ -23,28 +23,6 @@
   --chord-sunk: color-mix(in srgb, var(--background) 40%, black);
 }
 
-/* ── The song card ──────────────────────────────────────────────────────── */
-.chord-play {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--primary);
-  border: 1px solid var(--input);
-  color: var(--foreground);
-  cursor: pointer;
-}
-.chord-play:hover {
-  border-color: var(--faint-foreground);
-}
-.chord-play:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.chord-play svg {
-  width: 24px;
-  height: 24px;
-}
-
 /* ── The answer strip ─────────────────────────────────────────────────────── */
 .chord-strip-boxes {
   height: 92px;

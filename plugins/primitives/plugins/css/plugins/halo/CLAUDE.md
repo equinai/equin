@@ -155,7 +155,6 @@ A ring is one of three shapes ([`ui-kit` CLAUDE.md](../ui-kit/CLAUDE.md),
     - `apps/sonata/progress/scrubber`
     - `apps/sonata/rich/rhythm-controls`
     - `apps/sonata/track-mixer`
-    - `apps/sonata/transport-bar`
     - `apps/website/landing/layers`
     - `apps/website/live-demo`
     - `apps/website/pages/apps`
@@ -165,6 +164,7 @@ A ring is one of three shapes ([`ui-kit` CLAUDE.md](../ui-kit/CLAUDE.md),
     - `debug/queue`
     - `hints`
     - `map/google`
+    - `media/play-button`
     - `media/player`
     - `primitives/css/color-picker`
     - `primitives/css/resizable`

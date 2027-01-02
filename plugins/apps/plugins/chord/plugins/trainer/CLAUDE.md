@@ -251,7 +251,7 @@ piano.
   - Slots: `chord-trainer.actions`
   - Slot contributors: `chord-trainer.actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "chord-trainer"
-  - Uses: 51 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `integrations/youtube` ×5
     - `apps/chord/curriculum` ×4
     - `apps/chord/piano` ×4
@@ -264,6 +264,7 @@ piano.
     - `primitives/latest-ref` ×2
     - `apps/chord/song-index.SongIndexGate`
     - `infra/endpoints.useEndpointMutation`
+    - `media/play-button.PlayButton`
     - `network/live.useLive`
     - `primitives/css/card.Card`
     - `primitives/css/center.Center`
@@ -339,8 +340,8 @@ piano.
     - `sheetScore`
     - `WRAP_TOLERANCE_S`
 - Cross-plugin:
-  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×11
+  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×10
     - `ui/tokens/density` ×4
     - `ui/tokens/type-scale` ×3
     - `ui/tokens/shape` ×2

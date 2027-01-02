@@ -6110,6 +6110,10 @@
       "name": "@equin/plugin-media-media-session",
       "version": "0.0.1",
     },
+    "plugins/media/plugins/play-button": {
+      "name": "@equin/plugin-media-play-button",
+      "version": "0.0.1",
+    },
     "plugins/media/plugins/player": {
       "name": "@equin/plugin-media-player",
       "version": "0.0.1",
@@ -12440,6 +12444,8 @@
     "@equin/plugin-media-image-gen-providers-runware": ["@equin/plugin-media-image-gen-providers-runware@workspace:plugins/media/plugins/image-gen/plugins/providers/plugins/runware"],
 
     "@equin/plugin-media-media-session": ["@equin/plugin-media-media-session@workspace:plugins/media/plugins/media-session"],
+
+    "@equin/plugin-media-play-button": ["@equin/plugin-media-play-button@workspace:plugins/media/plugins/play-button"],
 
     "@equin/plugin-media-player": ["@equin/plugin-media-player@workspace:plugins/media/plugins/player"],
 

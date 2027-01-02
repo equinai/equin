@@ -59,6 +59,8 @@ export function buildShadowTiers(p: ShadowParams): ShadowTokenValues {
     "shadow-cover-hover": "var(--shadow-xl)",
     // Nor this: the round primary action casts the cover's shadow.
     "shadow-primary-action": "var(--shadow-cover)",
+    // Nor this: a playing one keeps the resting shadow.
+    "shadow-primary-action-playing": "var(--shadow-primary-action)",
     // Nor this: a slider's knob casts none unless a theme gives it one.
     "shadow-slider-knob": "0 0 #0000",
     // Nor this: a track's picked segment casts none unless a theme lifts it.

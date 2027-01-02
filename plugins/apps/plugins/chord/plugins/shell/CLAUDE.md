@@ -40,8 +40,11 @@ The Chord app's identity and frame.
   - Exports (values): `chordApp`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --input`
+    - `ui/tokens/color-palette --primary-action`
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-xl`
+    - `ui/tokens/shadow --shadow`
   - Imported by:
     - `apps/chord`
     - `apps/chord/isle-building`

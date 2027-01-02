@@ -126,12 +126,13 @@ const ICON_BUTTON_LADDER = { shrinksTo: ["row", "menu-item"] } as const;
 /**
  * The round primary action's paint, every part a theme token: fill and glyph
  * (`primaryAction` / `primaryActionForeground`, color palette), shadow
- * (`shadow-primary-action`, shadow group), box and edge (`primaryActionSize` /
- * `primaryActionBorder`, density). Defaults draw the accent disc it always was:
- * `bg-primary`, `shadow-cover`, the `lg` icon control's square, 1px edge.
+ * (`shadow-primary-action`, shadow group), box, edge and glyph size
+ * (`primaryActionSize` / `primaryActionBorder` / `primaryActionIcon`, density).
+ * Defaults draw the accent disc it always was: `bg-primary`, `shadow-cover`,
+ * the `lg` icon control's square and glyph, 1px edge.
  */
 const PRIMARY_ACTION_LOOK =
-  "rounded-full bg-primary-action text-primary-action-foreground [a]:hover:bg-primary-action/80 shadow-cast-primary-action control-icon-primary-action border-edge-primary-action";
+  "rounded-full bg-primary-action text-primary-action-foreground [a]:hover:bg-primary-action/80 shadow-cast-primary-action control-icon-primary-action border-edge-primary-action [&_svg:not([class*='size-'])]:size-primary-action-icon";
 
 /**
  * `IconButton` IS the generic `{ icon, label, onClick }` action shape, so it is

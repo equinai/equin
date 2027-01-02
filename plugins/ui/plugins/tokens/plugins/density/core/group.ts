@@ -112,6 +112,12 @@ export const densityGroup = defineTokenGroup("density", {
     label: "Primary action size",
   },
   primaryActionBorder: { default: "1px", label: "Primary action edge" },
+  // Its glyph (default the `lg` control's): a large transport disc (Chord's
+  // 48px) sets a larger one.
+  primaryActionIcon: {
+    default: "var(--control-icon-lg)",
+    label: "Primary action icon",
+  },
   // A track segmented control's segment (`SegmentedControl variant="track"`):
   // its height and inline padding. Unset (`initial`), the segment's control
   // size's own (`control-xs/-sm`, `px-control-xs/-sm`) — a theme that draws

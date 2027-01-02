@@ -1604,8 +1604,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `chordApp`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --input`
+              - `ui/tokens/color-palette --primary-action`
               - `ui/tokens/density --space-lg`
               - `ui/tokens/density --space-xl`
+              - `ui/tokens/shadow --shadow`
             - Imported by:
               - `apps/chord`
               - `apps/chord/isle-building`
@@ -1844,7 +1847,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `chord-trainer.actions`
             - Slot contributors: `chord-trainer.actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "chord-trainer"
-            - Uses: 51 symbols — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
+            - Uses: 52 symbols — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
               - `integrations/youtube` ×5
               - `apps/chord/curriculum` ×4
               - `apps/chord/piano` ×4
@@ -1857,6 +1860,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/latest-ref` ×2
               - `apps/chord/song-index.SongIndexGate`
               - `infra/endpoints.useEndpointMutation`
+              - `media/play-button.PlayButton`
               - `network/live.useLive`
               - `primitives/css/card.Card`
               - `primitives/css/center.Center`
@@ -1932,8 +1936,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sheetScore`
               - `WRAP_TOLERANCE_S`
           - Cross-plugin:
-            - Uses tokens: 22 vars — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
-              - `ui/tokens/color-palette` ×11
+            - Uses tokens: 21 vars — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
+              - `ui/tokens/color-palette` ×10
               - `ui/tokens/density` ×4
               - `ui/tokens/type-scale` ×3
               - `ui/tokens/shape` ×2
@@ -8478,8 +8482,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `apps/flashcards/decks.Flashcards`
               - `primitives/css/text.Text`
+              - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/dom/speech-synthesis.speechSupport`
-              - `ui/icons.Icon`
+              - `primitives/icon-button.IconButton`
           - Server:
             - Contributes:
               - `flashcards.field-type` "sitelen-pona"
@@ -8522,9 +8527,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --card`
               - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --primary`
               - `ui/tokens/font-family --font-sans`
               - `ui/tokens/font-family --font-serif`
             - Imported by: `apps/website/demos/workspace/story`
@@ -10098,11 +10101,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/coords` ×2
               - `primitives/css/fill` ×2
               - `primitives/css/layer` ×2
-              - `primitives/icon-button` ×2
               - `primitives/latest-ref` ×2
               - `primitives/relative-time` ×2
               - `apps/jukebox/shell.JukeboxShell`
               - `media/media-session.useMediaSession`
+              - `media/play-button.PlayButton`
               - `network/live/optimistic-mutation.useAwaitResourceWrite`
               - `primitives/bar.Bar`
               - `primitives/css/badge.Badge`
@@ -10118,6 +10121,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/element-size.useElementSize`
               - `primitives/dom/focus-group/boundary.createPortal`
               - `primitives/dom/scroll-reveal.useRevealOnActive`
+              - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.linkProps`
               - `primitives/networking.useTransport`
               - `primitives/overlay/popover.InlinePopover`
@@ -18964,7 +18968,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`transport-bar`** — Sonata transport controls: the play/pause button at the head of the player's transport strip (togglePlay, count-in aware) and the playback-speed jog wheel in the player header (and the song peek's), folded to its readout at rest.
           - Web:
             - Contributes:
-              - `SonataPlayer.Transport` "play" → `PlayButton`
+              - `ThemeEngine.SubTheme` "Sonata player transport"
+              - `SonataPlayer.Transport` "play" → `TransportPlay`
               - `sonataPlayerPane.Actions` "speed" → `TempoWheel`
               - `songPeekPane.Actions` "speed" → `TempoWheel`
             - Uses:
@@ -18974,17 +18979,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/primitives/inertial-drag.useInertialDrag`
               - `apps/sonata/primitives/jog-wheel.JogWheel`
               - `apps/sonata/session.useSession`
-              - `primitives/css/center.Center`
-              - `primitives/css/halo.Halo`
+              - `media/play-button.PlayButton`
               - `primitives/css/rigid.rigidClass`
-              - `primitives/css/ui-kit.cn`
-              - `primitives/icon-button.IconButton`
+              - `primitives/css/theme-boundary.Theme`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --background`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --primary`
+              - `ui/tokens/color-palette --primary-action`
               - `ui/tokens/shape --spacing`
         - **`transpose`** — Per-song global transpose offset: persists a semitone shift, registers it with the song document's score pipeline as a per-song setting (SonataDocument.SongSetting) settled by a headless observer, and exposes a toolbar transpose popover (stepper, key line, Play-in grid). Library.SongLink `transpose`: the offset in a song's share link, previewed and applied on Add to library; a previewed link's offset is edited in memory. Owns the sonata_songs_ext_transpose side-table: per-song global transpose offset (semitones). Serves it as a per-song lookup collection.
           - Web:
@@ -55706,6 +55711,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/jukebox/player`
           - `apps/sonata/now-playing`
           - `music/background`
+    - **`play-button`** — The round Play / Pause of a player's transport: <PlayButton playing onToggle shortcut? playLabel? disabled? ring? />. Shows Pause while playing, wears the theme's primary-action paint (icon-button's PrimaryActionLook: primaryAction / primaryActionForeground, primaryActionSize / primaryActionIcon / primaryActionBorder, shadow-primary-action, and shadow-primary-action-playing while it plays), and with `ring` a ring of the accent while playing, whose room is held at rest.
+      - Web:
+        - Uses:
+          - `primitives/css/halo.Halo`
+          - `primitives/css/ui-kit.cn`
+          - `primitives/icon-button.IconButton`
+          - `primitives/icon-button.PrimaryActionLook`
+        - Exports (types): `PlayButtonProps`
+        - Exports (values): `PlayButton`
+      - Cross-plugin:
+        - Uses tokens:
+          - `ui/tokens/color-palette --primary`
+          - `ui/tokens/shadow --shadow-primary-action-playing`
+        - Imported by:
+          - `apps/chord/trainer`
+          - `apps/jukebox/player`
+          - `apps/sonata/transport-bar`
     - **`player`** — Themed video / audio player in place of the browser's native controls: a floating glass control pill (play, volume, time, seek, settings, full screen) that fades while playing, a vertical volume capsule, a settings panel with a fine speed dial (0.25–3×), presets, loop and picture in picture (a Document Picture-in-Picture window holding the whole player, falling back to the video's own), centre feedback and the YouTube-style keyboard. Audio draws the same controls as a static bar.
       - Web:
         - Contributes:
@@ -64925,8 +64947,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 169 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×60
+            - Imported by: 168 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×59
               - `primitives` ×34
               - `page` ×18
               - `conversations` ×13
@@ -65342,7 +65364,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/progress/scrubber`
               - `apps/sonata/rich/rhythm-controls`
               - `apps/sonata/track-mixer`
-              - `apps/sonata/transport-bar`
               - `apps/website/landing/layers`
               - `apps/website/live-demo`
               - `apps/website/pages/apps`
@@ -65352,6 +65373,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/queue`
               - `hints`
               - `map/google`
+              - `media/play-button`
               - `media/player`
               - `primitives/css/color-picker`
               - `primitives/css/resizable`
@@ -66584,8 +66606,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/sidebar-palette --sidebar`
               - `ui/tokens/sidebar-palette --sidebar-accent`
-            - Imported by: 43 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
-              - `apps` ×18
+            - Imported by: 44 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
+              - `apps` ×19
               - `apps-core` ×8
               - `primitives` ×4
               - `conversations` ×2
@@ -66852,23 +66874,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 537 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 539 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×153
-              - `ui/tokens/density` ×111
+              - `ui/tokens/density` ×112
               - `ui/tokens/color-palette` ×86
               - `ui/tokens/type-scale` ×56
               - `ui/tokens/sidebar-metrics` ×27
               - `ui/tokens/overlay` ×23
               - `ui/tokens/shape` ×19
               - `ui/tokens/sidebar-palette` ×19
-              - `ui/tokens/shadow` ×14
+              - `ui/tokens/shadow` ×15
               - `ui/tokens/categorical` ×11
               - `ui/tokens/material` ×7
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 551 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×152
+            - Imported by: 553 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×153
               - `primitives` ×124
               - `conversations` ×56
               - `page` ×27
@@ -66894,6 +66916,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `backup` ×2
               - `layouts` ×2
               - `map` ×2
+              - `media` ×2
               - `screenshot` ×2
               - `search` ×2
               - `stats` ×2
@@ -66901,7 +66924,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `audience/developer-mark`
               - `code-explorer/commit-detail`
               - `history/dialog`
-              - `media/player`
               - `music/chord-box`
               - `network/live/live-state`
               - `tag-tree/picker`
@@ -70660,7 +70682,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `music/background`
           - `plugin-meta/exhibits`
           - `tasks/task-description`
-    - **`icon-button`** — Ghost icon button with tooltip. Composes Button + Tooltip into a single component. PrimaryActionLook: the region hosting a view's one primary action (a card's Play) wraps it in this, and every IconButton inside draws as the round, filled, raised lg button — the action gives only its icon, label and handler (a card's Play, a player's transport Play). Its fill, glyph, shadow, size and edge are theme tokens (primaryAction / primaryActionForeground, shadow-primary-action, primaryActionSize / primaryActionBorder; default the accent disc) — a mock's ink-filled round Play is a theme setting, never hand CSS.
+    - **`icon-button`** — Ghost icon button with tooltip. Composes Button + Tooltip into a single component. PrimaryActionLook: the region hosting a view's one primary action (a card's Play) wraps it in this, and every IconButton inside draws as the round, filled, raised lg button — the action gives only its icon, label and handler (a card's Play, a player's transport Play). Its fill, glyph, shadow, size and edge are theme tokens (primaryAction / primaryActionForeground, shadow-primary-action, primaryActionSize / primaryActionBorder / primaryActionIcon; default the accent disc) — a mock's ink-filled round Play is a theme setting, never hand CSS.
       - Web:
         - Uses:
           - `primitives/action-presentation.ActionGlyph`
@@ -70691,10 +70713,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --primary-action`
           - `ui/tokens/color-palette --primary-action-foreground`
           - `ui/tokens/density --primary-action-border`
+          - `ui/tokens/density --primary-action-icon`
           - `ui/tokens/density --primary-action-size`
           - `ui/tokens/shadow --shadow-primary-action`
           - `ui/tokens/shape --spacing`
-        - Imported by: 174 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
+        - Imported by: 175 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
           - `apps` ×62
           - `primitives` ×28
           - `conversations` ×22
@@ -70709,12 +70732,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `companions` ×2
           - `hints` ×2
           - `map` ×2
+          - `media` ×2
           - `screenshot` ×2
           - `ui` ×2
           - `backup`
           - `build`
           - `fullscreen`
-          - `media/player`
           - `music/background`
           - `network/live/live-state`
           - `plugin-meta/exhibits`
@@ -83787,7 +83810,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 698 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 699 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×203
           - `conversations` ×136
           - `primitives` ×62
@@ -83816,11 +83839,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup` ×2
           - `code-explorer` ×2
           - `framework` ×2
+          - `media` ×2
           - `screenshot` ×2
           - `search` ×2
           - `fullscreen`
           - `layouts/miller`
-          - `media/player`
           - `music/background`
           - `network/live/live-state`
           - `runs/run-outcome`
@@ -84581,10 +84604,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 73 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Slot contributors: 74 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ThemeEngine.TokenGroup` ×24
           - `ThemeEngine.Theme` ×19
-          - `ThemeEngine.SubTheme` ×17
+          - `ThemeEngine.SubTheme` ×18
           - `ThemeEngine.VariantGroup` ×6
           - `ThemeEngine.FixedTheme` ×5
           - `ThemeEngine.ThemeSource` ×2
@@ -84744,9 +84767,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 99 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Imported by: 100 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ui` ×59
-          - `apps` ×31
+          - `apps` ×32
           - `apps-core` ×2
           - `companions/panel`
           - `conversations/conversation-view/op-status`
@@ -85168,8 +85191,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 635 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×157
+            - Tokens used by: 637 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×158
               - `conversations` ×101
               - `primitives` ×93
               - `debug` ×45
@@ -85194,6 +85217,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `backup` ×2
               - `code-explorer` ×2
               - `config_v2` ×2
+              - `media` ×2
               - `music` ×2
               - `screenshot` ×2
               - `search` ×2
@@ -85202,14 +85226,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/web-core`
               - `integrations/google-maps`
               - `layouts/miller`
-              - `media/player`
               - `network/live/live-state`
               - `release/runs-arm`
               - `runs`
               - `tag-tree/picker`
               - `wish`
-            - Imported by: 30 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×22
+            - Imported by: 31 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×23
               - `apps-core` ×2
               - `ui` ×2
               - `companions/panel`
@@ -85370,8 +85393,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish/github-issue`
-            - Imported by: 27 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
-              - `apps` ×19
+            - Imported by: 29 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+              - `apps` ×21
               - `primitives` ×2
               - `apps-core/chrome-theme`
               - `companions/panel`
@@ -85815,22 +85838,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --popover`
               - `ui/tokens/color-palette --primary-action`
-            - Tokens used by: 69 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
-              - `apps` ×30
+            - Tokens used by: 71 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+              - `apps` ×31
               - `primitives` ×16
               - `ui` ×7
               - `page` ×3
               - `apps-core` ×2
               - `map` ×2
+              - `media` ×2
               - `screenshot` ×2
               - `tasks` ×2
               - `conversations/conversation-view/jsonl-viewer/tool-call/task-tools`
               - `framework/web-sdk`
               - `hints`
-              - `media/player`
               - `reports/ring-cut`
             - Imported by:
               - `apps-core/chrome-theme`
+              - `apps/chord/shell`
               - `apps/deploy/shell`
               - `apps/desktop/shell`
               - `apps/flashcards/shell`
@@ -85842,6 +85866,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/pages/shell`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
+              - `apps/sonata/transport-bar`
               - `apps/website/shell`
               - `hints`
               - `media/player`

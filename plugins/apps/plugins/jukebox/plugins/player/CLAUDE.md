@@ -32,11 +32,11 @@
     - `primitives/css/coords` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/layer` ×2
-    - `primitives/icon-button` ×2
     - `primitives/latest-ref` ×2
     - `primitives/relative-time` ×2
     - `apps/jukebox/shell.JukeboxShell`
     - `media/media-session.useMediaSession`
+    - `media/play-button.PlayButton`
     - `network/live/optimistic-mutation.useAwaitResourceWrite`
     - `primitives/bar.Bar`
     - `primitives/css/badge.Badge`
@@ -52,6 +52,7 @@
     - `primitives/dom/element-size.useElementSize`
     - `primitives/dom/focus-group/boundary.createPortal`
     - `primitives/dom/scroll-reveal.useRevealOnActive`
+    - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.linkProps`
     - `primitives/networking.useTransport`
     - `primitives/overlay/popover.InlinePopover`
