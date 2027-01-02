@@ -4,9 +4,8 @@ export default [
   {
     rule: "css:no-hand-built-shape:hover-reveal",
     paths: ["plugins/generate/web/components/generate-more.css"],
-    kind: "debt",
-    task: "task-1797266008-wnnh0c",
+    kind: "sanctioned",
     reason:
-      "Hand-built hover reveal in CSS that primitives/hover-reveal draws; not yet moved onto it.",
+      "The user decided (D63, dec-1798849163-91qiok) that phones don't show the 10 more button on every lesson row; primitives/hover-reveal always shows its target on touch, so this reveal stays hand-written.",
   },
 ] satisfies Exemptions;

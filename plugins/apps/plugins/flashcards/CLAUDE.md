@@ -6,7 +6,7 @@
 
 - Description: Flashcards — a calm flashcard app you open when you like, for as long as you like: a round is a queue of cards, a missed card comes back a few cards later, a known card rests before it is asked again, for as long as its own memory of it holds (FSRS), so a hard card comes back sooner.
 - Exemptions:
-  - Exempts itself from: `css:no-hand-built-shape:hover-reveal` — `plugins/generate/web/components/generate-more.css` (debt)
+  - Exempts itself from: `css:no-hand-built-shape:hover-reveal` — `plugins/generate/web/components/generate-more.css` (sanctioned)
 - Sub-plugins:
   - **`ask`** [exempt] — Ask an agent about a card, web half: AskButton — the faint chat bubble in a revealed card's corner (an accent dot when the card was asked about on an earlier turn) — and AskThread, the thread the…
   - **`cards`** — All cards (/flashcards/cards/<deckId>): every card of one deck as a DataView — Rows or a Gallery of cards, grouped by part ▸ section, each section saying how much of it is known. Opens on the…
