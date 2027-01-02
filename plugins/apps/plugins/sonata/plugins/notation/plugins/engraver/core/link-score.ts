@@ -35,12 +35,13 @@ export interface ScoreLink {
   readonly strikes: ReadonlyMap<string, readonly PrintedStrike[]>;
   /**
    * Strikes the Score has no note for. Empty for a document read right: grace
-   * notes and cues, which do not play, are not listed.
+   * notes, and the cues and headless notes that do not play, are not listed.
    */
   readonly unplayed: readonly PrintedStrike[];
   /**
-   * Notes said to be printed (`Note.staff`) that no notehead stands for. Empty
-   * for a document read right. The others (voiced chords) are not listed.
+   * Notes said to be printed (`Note.staff`) that no notehead stands for: for a
+   * document read right, its grace notes. The others (voiced chords) are not
+   * listed.
    */
   readonly unprinted: readonly Note[];
 }
@@ -59,7 +60,8 @@ export function passAt(passes: readonly PrintedPass[], beat: number): number {
 
 /**
  * Join what plays to what is printed: every printed note, on every pass over
- * its bar, with the Score note it is. Grace and cue notes have none. `score`
+ * its bar, with the Score note it is. Grace and cue notes have none, nor do
+ * headless copies of a printed note. `score`
  * is the song document's (its transpose applied), `printed` the notation the
  * sheet was engraved from.
  */
@@ -86,9 +88,10 @@ export function linkScore(
     if (list) list.push(n);
     else byBar.set(n.bar, [n]);
   }
-  // A full-size note has the first pick of a Score note it shares with a cue.
-  for (const list of byBar.values())
-    list.sort((a, b) => Number(a.cue) - Number(b.cue));
+  // A full-size note has the first pick of a Score note it shares with a cue,
+  // and any note one can see, of one it shares with a headless copy.
+  const pick = (n: SheetNote) => Number(n.headless) * 2 + Number(n.cue);
+  for (const list of byBar.values()) list.sort((a, b) => pick(a) - pick(b));
   // A multi-measure rest's later bars are printed by its first.
   const barOf = new Map<number, number>();
   content.bars.forEach((b, i) => barOf.set(b.index, i));
@@ -113,7 +116,7 @@ export function linkScore(
         struck,
       );
       if (found === undefined) {
-        if (!note.cue) unplayed.push(strike);
+        if (!note.cue && !note.headless) unplayed.push(strike);
         continue;
       }
       struck.add(found.id);

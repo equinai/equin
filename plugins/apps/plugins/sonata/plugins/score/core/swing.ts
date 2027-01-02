@@ -4,8 +4,8 @@
  *
  * Like sustain pedal (`pedal.ts`), swing is a **performance** transform: the
  * Score's notes stay straight (what the staff engraves, the cursor and the loop
- * bounds measure), and what renders the performance applies
- * `swingScore(score)` itself — the audio engine and metronome before
+ * bounds measure), and what renders the performance applies it — the audio
+ * engine (`performScore`) and metronome (`swingScore`) before
  * `startScheduling`, so every scheduled sound swings the same way, and the
  * falling-note views (roll, key lights, pedal lane) through the swing plugin's
  * `usePerformedScore`, so a note lands on the now-line when it sounds.

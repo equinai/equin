@@ -16,6 +16,7 @@ export type {
   NoteSigns,
   Articulation,
   Ornament,
+  Strike,
   Annotation,
   ChordAnnotation,
   VoicingAnnotation,
@@ -95,6 +96,7 @@ export {
   swingOverrideFor,
   swingScore,
 } from "./swing";
+export { performScore, strikeScore } from "./perform";
 export type { PedalSpan } from "./pedal";
 
 export type { PlaybackPath, PlaybackTimeline } from "./timeline";

@@ -127,6 +127,7 @@ backfill runs once per change of its derivation code: `page/links`,
     - `apps/pages/content-search`
     - `apps/places/places-core`
     - `apps/prototypes/files`
+    - `apps/sonata/sources/musicxml`
     - `build/central-build-id`
     - `build/restart-skip`
     - `conversations/usage`

@@ -55,13 +55,22 @@ export interface SheetNote {
   readonly homeStaff: number;
   /** Its chord's element id, or `null` for a single note. */
   readonly chord: string | null;
-  /** An ornament: printed, but not in the Score, so it never plays. */
+  /**
+   * An ornament. The Score plays it on its main note's beat, too briefly to
+   * light: `linkScore` leaves it out.
+   */
   readonly grace: boolean;
   /**
    * Printed small. It plays when the document only asks for the size, and does
    * not when it is a cue from another instrument: `linkScore` tells which.
    */
   readonly cue: boolean;
+  /**
+   * In the document without a head to see. Either it plays an ornament the
+   * page only marks, or it copies a printed note to draw its dot or its tie and
+   * does not play: `linkScore` tells which.
+   */
+  readonly headless: boolean;
   /** The second or later notehead of a tie: it holds, it is not struck. */
   readonly tied: boolean;
 }

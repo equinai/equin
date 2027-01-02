@@ -17873,6 +17873,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SectionAnnotation`
               - `SectionData`
               - `SourceNotation`
+              - `Strike`
               - `Swing`
               - `SwingOverride`
               - `TempoEvent`
@@ -17912,6 +17913,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mergeScores`
               - `nextLine`
               - `pedalSpans`
+              - `performScore`
               - `prevLine`
               - `rebaseTimeline`
               - `resolvePedalSustain`
@@ -17928,6 +17930,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `songPosition`
               - `spellScore`
               - `startTimeline`
+              - `strikeScore`
               - `subdivideBars`
               - `swingBeat`
               - `swingOverrideFor`
@@ -18397,7 +18400,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/loading.Loading`
                       - `primitives/pane.PaneMessage`
                       - `shell/notifications.useToast`
-            - **`musicxml`** — MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
+            - **`musicxml`** — MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Re-reads every song's stored length when the reader's code changes (a warm-up). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
               - Web:
                 - Contributes:
                   - `SonataDocument.Source` "MusicXML"
@@ -18435,6 +18438,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/endpoints.implement`
                   - `infra/endpoints.rawEndpointHandler`
                   - `infra/entity-extensions.defineExtension`
+                  - `infra/warmup.defineWarmup`
                   - `network/live.serveCollection`
                 - DB schema: `plugins/apps/plugins/sonata/plugins/sources/plugins/musicxml/server/internal/tables.ts`
                 - Entity extension of: `apps/sonata/library` (table `sonata_songs_ext_musicxml`)
@@ -18443,6 +18447,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `importMusicXmlForSong`
                   - `MUSICXML_SOURCE_ID`
                   - `MusicXmlParseError`
+                - Register: `defineWarmup('sonata.musicxml.lengths')`
                 - Resources: `sonata.musicxml:rows` (keyed, point)
                 - Routes:
                   - `POST /api/sonata/songs/musicxml`
@@ -53128,8 +53133,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 46 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
-          - `apps` ×12
+        - Imported by: 47 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+          - `apps` ×13
           - `infra` ×7
           - `tasks` ×7
           - `conversations` ×5
@@ -57867,10 +57872,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withRawListBoundTag` — `schema` tagged with `raw` exactly as given — no marker's checks — for a test proving a malformed tag (`{ reason: "" }`, `{ size: 3 }`) fails loudly where the schema is walked.
     - **`macrotask-yield`** — Macrotask yield: yieldMacrotask() resolves on a later event-loop turn (scheduler.yield, else setImmediate, else setTimeout 0), so due timers and I/O callbacks run first — which a microtask yield never allows; createTurnQueue() gives concurrent callers one turn each, in call order.
       - Cross-plugin:
-        - Imported by: 22 plugins — full list in [`plugins/packages/plugins/macrotask-yield/REFERENCE.md`](../plugins/packages/plugins/macrotask-yield/REFERENCE.md)
+        - Imported by: 23 plugins — full list in [`plugins/packages/plugins/macrotask-yield/REFERENCE.md`](../plugins/packages/plugins/macrotask-yield/REFERENCE.md)
+          - `apps` ×5
           - `infra` ×5
           - `plugin-meta` ×5
-          - `apps` ×4
           - `framework` ×4
           - `conversations/transcript-source`
           - `database/migrations`
@@ -58464,6 +58469,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/pages/content-search`
           - `apps/places/places-core`
           - `apps/prototypes/files`
+          - `apps/sonata/sources/musicxml`
           - `build/central-build-id`
           - `build/restart-skip`
           - `conversations/usage`

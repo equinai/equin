@@ -39,7 +39,8 @@ within a division, and lets a `<backup>` / `<forward>` land on the bar's start o
 within what that bar's tuplets were rounded by. A bar with no rounded tuplet gets
 no such allowance: a `<backup>` past its start is a broken file.
 
-The printed signs are read by `shared/marks.ts` and change nothing that sounds.
+The printed signs are read by `shared/marks.ts` for display, and change nothing that
+sounds; how they sound is `shared/perform/`, below.
 What is on a note goes to `Note.signs`, what belongs to a moment to `dynamic`,
 `hairpin` and `direction` annotations.
 
@@ -58,9 +59,26 @@ What is on a note goes to `Note.signs`, what belongs to a moment to `dynamic`,
   both staves at once means each staff numbers its own.
 - **A tied note** keeps the signs of all its pieces, but the voice of the first.
 
-`<pedal>` does sound: it fills `pedalEvents` for every staff of the part. A press
+`<pedal>` and `<sound damper-pedal>` fill `pedalEvents` for every staff of the part. A press
 takes hold just after its written beat (`PRESS_DELAY`), as a pianist's does, so a
 harmony ending where the pedal changes is not held into the next one.
+
+Engraving tricks are in the file as notes. MuseScore draws a dot, a tie or a beam
+with a headless copy of a note already held, and spells out a mordent the same way.
+The copies are dropped, the spelled-out ornaments play (`perform/engraving.ts`),
+except under a trill sign, which is played itself.
+
+How signs sound is `shared/perform/`, one file a family: ornaments, lead-ins
+(grace notes, rolled chords), dynamics, pauses. A note keeps its written
+start, length and pitch, and carries `strikes` when it sounds otherwise; only the
+performance reads them (`score/core/perform.ts`). A grace note is a note of its own
+as well as a sign on its main note. A
+fermata is a slower tempo, so every display follows it. The spec rarely says how
+a sign sounds: the constants at the top of each file are our choice. The full
+audit: [`2027-01-02-apps-sonata-musicxml-performance.md`](../../../../../../../../research/2027-01-02-apps-sonata-musicxml-performance.md).
+
+A song's stored length follows the reader: `refresh-meta.ts` re-reads the library
+when its code changes.
 
 Swing (`meta.swing`) is read here but applied at playback only — see
 `score/core/swing.ts`.
@@ -69,7 +87,7 @@ Swing (`meta.swing`) is read here but applied at playback only — see
 
 ## Plugin reference
 
-- Description: MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
+- Description: MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Re-reads every song's stored length when the reader's code changes (a warm-up). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
 - Web:
   - Contributes:
     - `SonataDocument.Source` "MusicXML"
@@ -107,6 +125,7 @@ Swing (`meta.swing`) is read here but applied at playback only — see
     - `infra/endpoints.implement`
     - `infra/endpoints.rawEndpointHandler`
     - `infra/entity-extensions.defineExtension`
+    - `infra/warmup.defineWarmup`
     - `network/live.serveCollection`
   - DB schema: `plugins/apps/plugins/sonata/plugins/sources/plugins/musicxml/server/internal/tables.ts`
   - Entity extension of: `apps/sonata/library` (table `sonata_songs_ext_musicxml`)
@@ -115,6 +134,7 @@ Swing (`meta.swing`) is read here but applied at playback only — see
     - `importMusicXmlForSong`
     - `MUSICXML_SOURCE_ID`
     - `MusicXmlParseError`
+  - Register: `defineWarmup('sonata.musicxml.lengths')`
   - Resources: `sonata.musicxml:rows` (keyed, point)
   - Routes:
     - `POST /api/sonata/songs/musicxml`

@@ -95,16 +95,17 @@ export type Ornament =
   "trill" | "mordent" | "inverted-mordent" | "turn" | "inverted-turn";
 
 /**
- * What a printed score writes ON a note. Display only: nothing here changes what
- * sounds (grace notes are drawn, not played). What belongs to a moment instead
- * (a dynamic, a hairpin, a word) is an annotation.
+ * What a printed score writes ON a note. Display only: how the note sounds is its
+ * `strikes`. What belongs to a moment instead (a dynamic, a hairpin, a word) is an
+ * annotation.
  */
 export interface NoteSigns {
   articulations?: readonly Articulation[];
   ornament?: Ornament;
   /**
    * The grace notes before it, in order. Each is a distance in semitones from
-   * this note, so transposing the song cannot leave a wrong one behind.
+   * this note, so transposing the song cannot leave a wrong one behind. A source
+   * that plays them also has each as a note of its own.
    */
   grace?: readonly { interval: number; slashed: boolean }[];
   /** The rolled chord it is part of: every note of the chord holds the same id. */
@@ -122,6 +123,16 @@ export interface NoteSigns {
   secondVoice?: true;
 }
 
+/** One time a note's key is struck, relative to the note (so it transposes). */
+export interface Strike {
+  /** Beats after the note's `start`; negative is before it. */
+  after: number;
+  /** Beats it sounds for. */
+  duration: number;
+  /** Semitones above the note's own pitch. */
+  semitones: number;
+}
+
 /** A single literal pitch event. */
 export interface Note {
   /** Stable identity — annotations target notes by id and survive re-analysis. */
@@ -136,6 +147,12 @@ export interface Note {
   duration: number;
   /** MIDI velocity (0–127). */
   velocity: number;
+  /**
+   * What sounds, when it is not one strike on `start` for `duration`: a trill,
+   * a rolled chord's note, a staccato. `start`, `duration` and `pitch` stay as
+   * written; only the performance (`performScore`) reads this. Never empty.
+   */
+  strikes?: readonly Strike[];
   /** -> TrackMeta.id (the part this note belongs to). */
   track: string;
   /** Melodic line within a track (an independent axis from `track`). */

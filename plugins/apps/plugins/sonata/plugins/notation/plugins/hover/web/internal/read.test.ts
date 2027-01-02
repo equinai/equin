@@ -32,6 +32,7 @@ const placed = (
     chord: null,
     grace: false,
     cue: false,
+    headless: false,
     tied: false,
     ...more,
   },

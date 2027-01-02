@@ -329,18 +329,15 @@ describe("signs on a note", () => {
 });
 
 describe("grace notes", () => {
-  test("sit on the next main note of their voice, as distances, and do not sound", () => {
+  test("sit on the next main note of their voice, as distances, and are notes too", () => {
     const s = parseMusicXml(
       doc([
         note("C4", 16) + grace("B4", "", true),
         grace("D5") + note("C5", 16),
       ]),
     );
-    expect(s.notes.map((n) => [n.pitch, n.start])).toEqual([
-      [60, 0],
-      [72, 4],
-    ]);
-    expect(s.notes[1]!.signs).toEqual({
+    expect(s.notes.map((n) => n.pitch).sort()).toEqual([60, 71, 72, 74]);
+    expect(s.notes.find((n) => n.pitch === 72)!.signs).toEqual({
       grace: [
         { interval: -1, slashed: true },
         { interval: 2, slashed: false },
@@ -390,6 +387,25 @@ describe("grace notes with nowhere to go", () => {
 });
 
 describe("slurs", () => {
+  test("an end on a headless copy of a held note is on the held note", () => {
+    const s = parseMusicXml(
+      doc([
+        note("C4", 16, { signs: slur("start", 2) }) +
+          "<backup><duration>16</duration></backup>" +
+          note("C4", 8, { signs: slur("start", 1) }).replace(
+            "<notations>",
+            "<notehead>none</notehead><notations>",
+          ) +
+          note("E4", 8, { signs: slur("stop", 1) + slur("stop", 2) }),
+      ]),
+    );
+    expect(s.notes.map((n) => n.pitch)).toEqual([60, 64]);
+    expect(slurs(s)).toEqual([
+      [0, 2],
+      [0, 2],
+    ]);
+  });
+
   test("a number is free again on the note it ends on, in either order", () => {
     const s = parseMusicXml(
       doc([

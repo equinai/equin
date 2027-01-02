@@ -114,6 +114,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `SectionAnnotation`
     - `SectionData`
     - `SourceNotation`
+    - `Strike`
     - `Swing`
     - `SwingOverride`
     - `TempoEvent`
@@ -153,6 +154,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `mergeScores`
     - `nextLine`
     - `pedalSpans`
+    - `performScore`
     - `prevLine`
     - `rebaseTimeline`
     - `resolvePedalSustain`
@@ -169,6 +171,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `songPosition`
     - `spellScore`
     - `startTimeline`
+    - `strikeScore`
     - `subdivideBars`
     - `swingBeat`
     - `swingOverrideFor`

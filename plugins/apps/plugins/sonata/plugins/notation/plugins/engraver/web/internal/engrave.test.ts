@@ -205,7 +205,32 @@ describe("the link from played beats to printed notes", () => {
     ]);
   });
 
-  test("grace notes and arpeggios move no onset; a grace note never plays", () => {
+  test("a headless copy leaves the Score note to the note one sees", () => {
+    const NO_HEAD = "<notehead>none</notehead>";
+    const withHead = (xml: string) =>
+      xml.replace("<staff>", `${NO_HEAD}<staff>`);
+    const { sheet, link: l } = link(
+      document([
+        ONE_STAFF +
+          withHead(note("C4", 4)) +
+          rest(12) +
+          back(16) +
+          note("C4", 16, { voice: 2 }),
+      ]),
+      { passes: passes([0, 0]), staffTracks: ["P1"] },
+      scoreNotes("P1", [[60, 0, 4]]),
+    );
+    expect(sheet.content.notes.map((n) => n.headless).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect([...l.strikes.values()].flat().map((s) => s.note.headless)).toEqual([
+      false,
+    ]);
+    expect(l.unplayed).toEqual([]);
+  });
+
+  test("grace notes and arpeggios move no onset; a grace note lights nothing", () => {
     const arpeggio = { notations: "<arpeggiate/>" };
     const xml = document([
       ONE_STAFF +

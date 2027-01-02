@@ -10,7 +10,7 @@ import {
 import { useSession } from "@plugins/apps/plugins/sonata/plugins/session/web";
 import type { SongSetting } from "@plugins/apps/plugins/sonata/plugins/document/web";
 import {
-  swingScore,
+  performScore,
   type Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import {
@@ -509,9 +509,10 @@ export function AudioEngine() {
       // Joining the running timeline late (the load wait) drops the notes
       // that would now sound late, rather than bursting them out.
       // The notes as PERFORMED: a swung score's off-beats delayed
-      // (`swingScore`, the identity when straight). Only the sound swings —
+      // and its ornaments, rolls and staccato played (`performScore`, the identity when
+      // there is neither). Only the sound moves —
       // notation, the cursor and the loop bounds stay on the straight grid.
-      const performed = swingScore({
+      const performed = performScore({
         ...scoreRef.current,
         notes: audibleNotes,
       });

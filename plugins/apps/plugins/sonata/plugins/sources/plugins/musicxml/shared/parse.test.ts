@@ -10,6 +10,7 @@ import {
   parseMusicXml,
   parseMusicXmlDocument,
 } from "./parse";
+import { PRESS_DELAY } from "./marks";
 
 // --- Fixture builders --------------------------------------------------------
 
@@ -144,10 +145,9 @@ describe("parseMusicXml: basics", () => {
     ]);
   });
 
-  test("grace notes are skipped; cue notes take time but do not sound", () => {
+  test("cue notes take time but do not sound", () => {
     const xml = doc([
       ATTRS +
-        `<note><grace/><pitch><step>B</step><octave>3</octave></pitch></note>` +
         `<note><cue/><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration></note>` +
         note("C", 4, 4),
     ]);
@@ -725,5 +725,492 @@ describe("rounded tuplet durations", () => {
         doc([ATTRS_480 + tuplet("16th", 21, 16, 91) + move("backup", 1980)]),
       ),
     ).toThrow("moves before the start");
+  });
+});
+
+describe("parseMusicXml: hidden notes", () => {
+  const voice = (v: number) => `<voice>${v}</voice>`;
+  const HEADLESS = "<notehead>none</notehead>";
+  const back = (d: number) => `<backup><duration>${d}</duration></backup>`;
+  const played = (s: { notes: Note[] }) =>
+    s.notes.map((n) => [n.pitch, n.start, n.duration]);
+
+  test("a headless copy of a held note neither strikes nor takes its tie", () => {
+    // MuseScore's dotted half drawn beside a whole note tied to the next bar.
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("B", 4, 16, `<tie type="start"/>${voice(1)}`) +
+          back(15) +
+          note("B", 4, 1, `<tie type="start"/>${voice(2)}${HEADLESS}`) +
+          note("B", 4, 12, `<tie type="stop"/>${voice(2)}${HEADLESS}`),
+        note("B", 4, 8, `<tie type="stop"/>${voice(1)}`),
+      ]),
+    );
+    expect(played(s)).toEqual([[71, 0, 6]]);
+  });
+
+  test("a headless copy on the printed note's own onset is one strike", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("C", 4, 2, voice(1) + HEADLESS) +
+          note("D", 4, 2, voice(1) + HEADLESS) +
+          back(4) +
+          note("C", 4, 8, voice(2)) +
+          back(6) +
+          note("D", 4, 6, voice(3)),
+      ]),
+    );
+    expect(played(s)).toEqual([
+      [60, 0, 2],
+      [62, 0.5, 1.5],
+    ]);
+  });
+
+  test("an ornament written out in headless notes plays", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("F", 4, 8, voice(1)) +
+          back(8) +
+          note("F", 4, 1, voice(2) + HEADLESS) +
+          note("G", 4, 1, voice(2) + HEADLESS) +
+          note("F", 4, 1, voice(2) + HEADLESS),
+      ]),
+    );
+    expect(played(s)).toEqual([
+      [65, 0, 2],
+      [67, 0.25, 0.25],
+      [65, 0.5, 0.25],
+    ]);
+  });
+});
+
+describe("parseMusicXml: rolled chords", () => {
+  const arp = (attrs = "") => `<notations><arpeggiate${attrs}/></notations>`;
+  const chord = (duration: number, mark: string) =>
+    note("D", 3, duration, mark) +
+    note("G", 3, duration, mark, { chord: true }) +
+    note("E", 4, duration, mark, { chord: true });
+  const rolls = (xml: string) =>
+    parseMusicXml(xml).notes.map((n) => [
+      n.pitch,
+      n.start,
+      Number((n.strikes?.[0]?.after ?? 0).toFixed(6)),
+    ]);
+
+  test("notes keep the chord's beat and roll from the lowest up", () => {
+    // 60 ms at 120 bpm = 0.12 beats.
+    expect(rolls(doc([ATTRS + chord(16, arp())]))).toEqual([
+      [50, 0, 0],
+      [55, 0, 0.12],
+      [64, 0, 0.24],
+    ]);
+  });
+
+  test("direction down rolls from the top", () => {
+    expect(rolls(doc([ATTRS + chord(16, arp(' direction="down"'))]))).toEqual([
+      [50, 0, 0.24],
+      [55, 0, 0.12],
+      [64, 0, 0],
+    ]);
+  });
+
+  test("a short chord is spread over half its length at most", () => {
+    expect(rolls(doc([ATTRS + chord(1, arp())])).map((n) => n[2])).toEqual([
+      0, 0.0625, 0.125,
+    ]);
+  });
+
+  test("an unmarked chord is struck together", () => {
+    const s = parseMusicXml(doc([ATTRS + chord(16, "")]));
+    expect(s.notes.every((n) => n.strikes === undefined)).toBe(true);
+  });
+});
+
+describe("parseMusicXml: grace notes", () => {
+  const grace = (step: string, octave: number, extra = "") =>
+    `<note><grace slash="yes"/><pitch><step>${step}</step><octave>${octave}</octave></pitch>${extra}<voice>1</voice></note>`;
+  const V1 = "<voice>1</voice>";
+  const V2 = "<voice>2</voice>";
+  const rows = (xml: string) =>
+    parseMusicXml(xml).notes.map((n) => [
+      n.pitch,
+      n.start,
+      Number(n.duration.toFixed(6)),
+      Number((n.strikes?.[0]?.after ?? 0).toFixed(6)),
+    ]);
+
+  test("play on the beat and delay their main note, in its voice only", () => {
+    // 80 ms at 120 bpm = 0.16 beats.
+    expect(
+      rows(
+        doc([
+          ATTRS +
+            note("E", 4, 4, V1) +
+            grace("D", 5) +
+            grace("E", 5) +
+            note("C", 5, 4, V1) +
+            `<backup><duration>4</duration></backup>` +
+            note("A", 4, 4, V2),
+        ]),
+      ),
+    ).toEqual([
+      [64, 0, 1, 0],
+      [69, 1, 1, 0],
+      [72, 1, 1, 0.32],
+      [74, 1, 0.16, 0],
+      [76, 1, 0.16, 0.16],
+    ]);
+  });
+
+  test("take at most half of a short main note", () => {
+    expect(rows(doc([ATTRS + grace("D", 5) + note("C", 5, 1, V1)]))).toEqual([
+      [72, 0, 0.25, 0.125],
+      [74, 0, 0.125, 0],
+    ]);
+  });
+
+  test("one tied into its chord holds on; the rest of the chord follows", () => {
+    expect(
+      rows(
+        doc([
+          ATTRS +
+            grace("E", 5, '<tie type="start"/>') +
+            note("E", 4, 4, V1) +
+            note("E", 5, 4, `<tie type="stop"/>${V1}`, { chord: true }),
+        ]),
+      ),
+    ).toEqual([
+      [64, 0, 1, 0.16],
+      [76, 0, 1, 0],
+    ]);
+  });
+
+  test("ones hidden notes already write out are played once", () => {
+    const HEADLESS = "<notehead>none</notehead>";
+    expect(
+      rows(
+        doc([
+          ATTRS +
+            grace("D", 5) +
+            note("C", 5, 8, V1) +
+            `<backup><duration>8</duration></backup>` +
+            note("D", 5, 1, V2 + HEADLESS) +
+            note("C", 5, 7, V2 + HEADLESS),
+        ]),
+      ),
+    ).toEqual([
+      [72, 0, 2, 0],
+      [74, 0, 0.25, 0],
+      [72, 0.25, 1.75, 0],
+    ]);
+  });
+});
+
+describe("parseMusicXml: how a note is played", () => {
+  const V1 = "<voice>1</voice>";
+  const V2 = "<voice>2</voice>";
+  const HEADLESS = "<notehead>none</notehead>";
+  const back = (d: number) => `<backup><duration>${d}</duration></backup>`;
+  const notations = (xml: string) => `<notations>${xml}</notations>`;
+  const ornament = (xml: string) => notations(`<ornaments>${xml}</ornaments>`);
+  const articulation = (xml: string) =>
+    notations(`<articulations>${xml}</articulations>`);
+  const key = (fifths: number) =>
+    ATTRS.replace("<fifths>0", `<fifths>${fifths}`);
+  /** The strikes of the first note of `pitch`, as [semitones, after, duration]. */
+  const strikes = (bars: string[], pitch: number) =>
+    parseMusicXml(doc(bars))
+      .notes.find((n) => n.pitch === pitch)!
+      .strikes?.map((s) => [
+        s.semitones,
+        Number(s.after.toFixed(4)),
+        Number(s.duration.toFixed(4)),
+      ]);
+  const semitones = (bars: string[], pitch: number) =>
+    strikes(bars, pitch)?.map(([s]) => s);
+
+  test("a trill alternates with the note above, in key, and ends on its own", () => {
+    const s = strikes(
+      [key(-2) + note("A", 4, 4, V1 + ornament("<trill-mark/>"))],
+      69,
+    )!;
+    // 80 ms at 120 bpm = 0.16 beats: 7 is the nearest odd count, spread evenly.
+    expect(s.map(([n]) => n)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+    expect(s[1]).toEqual([1, 0.1429, 0.1429]);
+    expect(s.at(-1)![1]! + s.at(-1)![2]!).toBeCloseTo(1);
+  });
+
+  test("a trill stops for the closing notes printed under its end", () => {
+    const s = strikes(
+      [
+        ATTRS +
+          note("E", 3, 12, V1 + ornament("<trill-mark/>")) +
+          back(2) +
+          note("D", 3, 1, V2, { alter: 1 }) +
+          note("E", 3, 1, V2),
+      ],
+      52,
+    )!;
+    expect(s.at(-1)![1]! + s.at(-1)![2]!).toBeCloseTo(2.5);
+  });
+
+  test("the sign is played, not the hidden notes sketching its trill", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("E", 4, 8, V1 + ornament("<trill-mark/>")) +
+          back(8) +
+          note("F", 4, 1, V2 + HEADLESS) +
+          note("E", 4, 7, V2 + HEADLESS),
+      ]),
+    );
+    expect(s.notes.map((n) => n.pitch)).toEqual([64]);
+  });
+
+  test("the neighbour's accidental: the ornament's, the bar's, then the key's", () => {
+    const trill = (mark = "") =>
+      note("E", 4, 4, V1 + ornament(`<trill-mark/>${mark}`));
+    const sharp = "<accidental-mark>sharp</accidental-mark>";
+    expect(semitones([ATTRS + trill()], 64)![1]).toBe(1);
+    expect(semitones([key(1) + trill()], 64)![1]).toBe(2);
+    expect(semitones([ATTRS + trill(sharp)], 64)![1]).toBe(2);
+    expect(
+      semitones([ATTRS + note("F", 4, 4, V1, { alter: 1 }) + trill()], 64)![1],
+    ).toBe(2);
+  });
+
+  test("mordents and turns", () => {
+    const of = (sign: string) =>
+      semitones([ATTRS + note("G", 4, 4, V1 + ornament(sign))], 67);
+    expect(of("<inverted-mordent/>")).toEqual([0, 2, 0]);
+    expect(of("<mordent/>")).toEqual([0, -2, 0]);
+    expect(of("<turn/>")).toEqual([2, 0, -2, 0]);
+    expect(of("<inverted-turn/>")).toEqual([-2, 0, 2, 0]);
+    expect(of("<delayed-turn/>")).toEqual([0, 2, 0, -2, 0]);
+    expect(of("<schleifer/>")).toEqual([-3, -2, 0]);
+  });
+
+  test("a tremolo repeats its note; one on two notes alternates them", () => {
+    const quarter = "<type>quarter</type>";
+    const trem = (type: string, marks: number) =>
+      ornament(`<tremolo type="${type}">${marks}</tremolo>`);
+    expect(
+      strikes([ATTRS + note("C", 4, 4, V1 + quarter + trem("single", 2))], 60),
+    ).toEqual([
+      [0, 0, 0.25],
+      [0, 0.25, 0.25],
+      [0, 0.5, 0.25],
+      [0, 0.75, 0.25],
+    ]);
+    const two = [
+      ATTRS +
+        note("C", 4, 4, V1 + quarter + trem("start", 1)) +
+        note("E", 4, 4, V1 + quarter + trem("stop", 1)),
+    ];
+    expect(strikes(two, 60)).toEqual([
+      [0, 0, 0.5],
+      [0, 1, 0.5],
+    ]);
+    expect(strikes(two, 64)).toEqual([
+      [0, -0.5, 0.5],
+      [0, 0.5, 0.5],
+    ]);
+  });
+
+  test("a glissando runs over the white keys to its last note", () => {
+    const line = (type: string) =>
+      notations(`<glissando type="${type}" number="1"/>`);
+    expect(
+      semitones(
+        [
+          ATTRS +
+            note("C", 4, 8, V1 + line("start")) +
+            note("G", 4, 4, V1 + line("stop")),
+        ],
+        60,
+      ),
+    ).toEqual([0, 2, 4, 5]);
+  });
+
+  test("staccato and its kin shorten what sounds, not the note", () => {
+    const of = (sign: string) =>
+      strikes([ATTRS + note("C", 4, 4, V1 + articulation(sign))], 60);
+    expect(of("<staccato/>")).toEqual([[0, 0, 0.5]]);
+    expect(of("<staccatissimo/>")).toEqual([[0, 0, 0.25]]);
+    expect(of("<staccato/><tenuto/>")).toEqual([[0, 0, 0.75]]);
+    expect(of("<tenuto/>")).toBeUndefined();
+    expect(of("<breath-mark/>")).toEqual([[0, 0, 0.75]]);
+    expect(
+      parseMusicXml(doc([ATTRS + note("C", 4, 4, articulation("<staccato/>"))]))
+        .notes[0]!.duration,
+    ).toBe(1);
+  });
+
+  test("a chord's dot, written on one note, is every note's", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("C", 4, 4, articulation("<staccato/>")) +
+          note("E", 4, 4, "", { chord: true }) +
+          note("C", 5, 4),
+      ]),
+    );
+    expect(s.notes.map((n) => n.strikes?.[0]?.duration)).toEqual([
+      0.5,
+      0.5,
+      undefined,
+    ]);
+  });
+
+  test("attack and release move a note's ends; time-only picks its passes", () => {
+    const shifted = note("C", 4, 4, V1).replace(
+      "<note>",
+      '<note attack="1" release="-1">',
+    );
+    expect(strikes([ATTRS + shifted], 60)).toEqual([[0, 0.25, 0.5]]);
+    const second = note("C", 4, 4, V1).replace(
+      "<note>",
+      '<note time-only="2">',
+    );
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          second +
+          '<barline location="right"><repeat direction="backward"/></barline>',
+      ]),
+    );
+    expect(s.notes.map((n) => n.start)).toEqual([4]);
+  });
+});
+
+describe("parseMusicXml: loudness", () => {
+  const mark = (name: string, sound = "") =>
+    `<direction><direction-type><dynamics><${name}/></dynamics></direction-type>${sound}</direction>`;
+  const wedge = (type: string) =>
+    `<direction><direction-type><wedge type="${type}"/></direction-type></direction>`;
+  const words = (text: string) =>
+    `<direction><direction-type><words>${text}</words></direction-type></direction>`;
+  const C = note("C", 4, 4);
+  const velocities = (...bars: string[]) =>
+    parseMusicXml(doc(bars)).notes.map((n) => n.velocity);
+
+  test("sf is its beat only; fp is soft after", () => {
+    expect(velocities(ATTRS + mark("p") + C + mark("sf") + C + C)).toEqual([
+      49, 77, 49,
+    ]);
+    expect(velocities(ATTRS + mark("fp") + C + C)).toEqual([108, 49]);
+    // The loudness MuseScore states beside the mark is the accent's.
+    expect(
+      velocities(ATTRS + mark("sf", '<sound dynamics="130"/>') + C + C),
+    ).toEqual([117, 80]);
+  });
+
+  test("a hairpin goes to the mark after it, or one step", () => {
+    expect(
+      velocities(
+        ATTRS +
+          mark("p") +
+          wedge("crescendo") +
+          C +
+          C +
+          wedge("stop") +
+          mark("f") +
+          C +
+          C,
+      ),
+    ).toEqual([49, 73, 96, 96]);
+    expect(
+      velocities(
+        ATTRS + mark("f") + wedge("diminuendo") + C + C + wedge("stop") + C,
+      ),
+    ).toEqual([96, 88, 80]);
+  });
+
+  test("cresc. in words lasts to the next mark", () => {
+    expect(
+      velocities(
+        ATTRS + mark("p") + words("poco cresc.") + C + C + mark("p") + C,
+      ),
+    ).toEqual([49, 57, 49]);
+  });
+
+  test("an accent is louder than its level", () => {
+    const accent =
+      "<notations><articulations><accent/></articulations></notations>";
+    expect(velocities(ATTRS + note("C", 4, 4, accent) + C)).toEqual([95, 80]);
+  });
+});
+
+describe("parseMusicXml: pedal and pauses", () => {
+  const ped = (type: string) =>
+    `<direction><direction-type><pedal type="${type}"/></direction-type></direction>`;
+  const C = note("C", 4, 4);
+  const FERMATA = "<notations><fermata/></notations>";
+
+  test("pedal marks are the pedal lane; a retake comes after the lift", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS + ped("start") + C + ped("stop") + ped("start") + C + ped("stop"),
+      ]),
+    );
+    expect(s.pedalEvents).toEqual([
+      { track: "P1", beat: PRESS_DELAY, down: true },
+      { track: "P1", beat: 1, down: false },
+      { track: "P1", beat: 1 + PRESS_DELAY, down: true },
+      { track: "P1", beat: 2, down: false },
+    ]);
+  });
+
+  test("a change lifts and retakes; a sound repeating its sign is one press", () => {
+    const both =
+      '<direction><direction-type><pedal type="start"/></direction-type><sound damper-pedal="yes"/></direction>';
+    const s = parseMusicXml(doc([ATTRS + both + C + ped("change") + C]));
+    expect(s.pedalEvents.map((e) => [e.beat, e.down])).toEqual([
+      [PRESS_DELAY, true],
+      [1, false],
+      [1 + PRESS_DELAY, true],
+    ]);
+  });
+
+  test("a fermata slows what is left when its note is held alone", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("C", 5, 8, FERMATA) +
+          `<backup><duration>8</duration></backup>` +
+          C +
+          C +
+          C,
+      ]),
+    );
+    // Two beats held 1.75 times: the extra 1.5 beats are all on the second.
+    expect(s.tempoMap).toEqual([
+      { beat: 0, bpm: 120 },
+      { beat: 1, bpm: 48 },
+      { beat: 2, bpm: 120 },
+    ]);
+    expect(s.notes.map((n) => [n.start, n.duration])).toEqual([
+      [0, 1],
+      [0, 2],
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+
+  test("both hands' fermatas are one hold; on a rest it holds the rest", () => {
+    const s = parseMusicXml(
+      doc([
+        ATTRS +
+          note("C", 4, 4, FERMATA) +
+          note("E", 4, 4, FERMATA, { chord: true }) +
+          `<note><rest/><duration>4</duration>${FERMATA}</note>` +
+          C,
+      ]),
+    );
+    expect(s.tempoMap.map((t) => t.beat)).toEqual([0, 2]);
+    expect(s.tempoMap[0]!.bpm).toBeCloseTo(120 / 1.75);
   });
 });

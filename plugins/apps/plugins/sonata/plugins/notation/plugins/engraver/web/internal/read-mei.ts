@@ -143,6 +143,9 @@ export function readContent(mei: XmlNode): SheetContent {
       chord: chord && idOf(chord),
       grace: isGrace(e),
       cue: (e.attrs.cue ?? chord?.attrs.cue) === "true",
+      headless:
+        e.attrs["head.visible"] === "false" ||
+        (e.attrs.visible ?? chord?.attrs.visible) === "false",
       tied: tied.has(id),
     });
   }
