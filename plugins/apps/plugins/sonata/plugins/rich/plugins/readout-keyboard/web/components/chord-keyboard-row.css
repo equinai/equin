@@ -23,14 +23,7 @@
 /* Box, keyboard, trail: the box and the trail are kept small so the keyboard
  * takes the rest of the row. */
 .chord-row-cells {
-  display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr) 1.5rem;
-  align-items: center;
-  gap: var(--space-sm);
   padding: 3px;
-}
-.chord-row-cells > :last-child {
-  text-align: end;
 }
 /* Doubled with `.chord-box` so it outranks the box's own rules whatever order
  * the two sheets load in. The box's text sizes from its width, which would

@@ -7,6 +7,7 @@ import { WebsiteAppTile } from "@plugins/apps/plugins/website/plugins/app-tiles/
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Halo } from "@plugins/primitives/plugins/css/plugins/halo/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
@@ -190,14 +191,14 @@ function AppThumb({ app, live }: { app: CatalogApp; live: boolean }) {
       <div className="website-app-thumb-main">
         <i className="website-app-thumb-line is-heading" />
         <i className="website-app-thumb-line w-[80%]" />
-        <div className="website-app-thumb-tiles">
+        <Grid cols={3} gap="xs" className="website-app-thumb-tiles">
           <i />
           <i />
           <i />
           <i />
           <i />
           <i />
-        </div>
+        </Grid>
       </div>
       {live && <TryLiveChip />}
     </div>

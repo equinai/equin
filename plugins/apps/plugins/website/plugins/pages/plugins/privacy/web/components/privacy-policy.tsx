@@ -4,8 +4,13 @@ import {
   CONTACT_MAILTO,
 } from "@plugins/apps/plugins/website/plugins/shell/core";
 import { WebsiteBand } from "@plugins/apps/plugins/website/plugins/shell/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { ConsentAnswers } from "./consent-answers";
 import "./privacy.css";
+
+/** Half the column, so two to a row; one once two no longer have 16.58rem each
+ * (a page of 600px or less). */
+const WAY_WIDTH = "min(100%, max(16.58rem, calc(50% - var(--space-md) / 2)))";
 
 /**
  * The privacy policy: this browser's choice first (where the prompt's answer
@@ -62,7 +67,7 @@ export function PrivacyPolicy() {
         </dl>
 
         <h2>Telling a return visit from a new one</h2>
-        <div className="privacy-ways">
+        <Grid minCellWidth={WAY_WIDTH} gap="md" className="privacy-ways">
           <section className="privacy-way">
             <span className="privacy-way-kicker">If you accept</span>
             <h3>A random id in this browser</h3>
@@ -88,7 +93,7 @@ export function PrivacyPolicy() {
               makes you look like a new visitor.
             </p>
           </section>
-        </div>
+        </Grid>
 
         <h2>How long it is kept</h2>
         <p>

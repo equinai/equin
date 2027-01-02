@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Halo } from "@plugins/primitives/plugins/css/plugins/halo/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -439,7 +440,8 @@ function BarCell({
 }) {
   const beats = Math.max(1, Math.round(bar.endBeat - bar.startBeat));
   return (
-    <div
+    <Stack
+      gap="none"
       ref={ref}
       className="chord-chart-bar"
       data-active={active ? "" : undefined}
@@ -447,7 +449,7 @@ function BarCell({
       <Text variant="caption" tone="muted" as="div" className="tabular-nums">
         {bar.number}
       </Text>
-      <div className="chord-chart-segs">
+      <Fill axis="y" className="chord-chart-segs">
         {bar.segs.length === 0 ? (
           <span className="chord-chart-rest" aria-label="No chord">
             —
@@ -485,13 +487,13 @@ function BarCell({
             <span className="chord-chart-beatline-line" aria-hidden />
           </Halo>
         )}
-      </div>
+      </Fill>
       <div className="chord-chart-beats" aria-hidden>
         {Array.from({ length: beats }, (_, k) => (
           <i key={k} />
         ))}
       </div>
-    </div>
+    </Stack>
   );
 }
 

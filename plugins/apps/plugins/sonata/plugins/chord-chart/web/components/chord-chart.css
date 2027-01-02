@@ -22,8 +22,6 @@
 /* A bar: its number on top, its chords, a dot per beat underneath. No frame
  * of its own — the chord boxes are the only cards on the sheet. */
 .chord-chart-bar {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 2px;
   height: 6.5rem;
   padding: 2px 4px 4px;
@@ -46,7 +44,6 @@
   position: relative;
   display: flex;
   gap: 3px;
-  min-height: 0;
 }
 /* Doubled with `.chord-box` so it outranks the box's own rules whatever order
  * the two sheets load in. */

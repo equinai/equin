@@ -207,8 +207,6 @@
 .chord-foot {
   height: 68px;
   overflow: hidden;
-  display: grid;
-  align-items: center;
   background: var(--card);
 }
 .chord-foot-big {

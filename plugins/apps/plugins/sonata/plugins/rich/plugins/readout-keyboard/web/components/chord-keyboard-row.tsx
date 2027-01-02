@@ -7,8 +7,15 @@ import {
   type ChordBoxLabel,
 } from "@plugins/music/plugins/chord-box/web";
 import type { ScaleDegree } from "@plugins/music/plugins/chord-box/core";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Overlay } from "@plugins/primitives/plugins/css/plugins/overlay/web";
+import {
+  Rigid,
+  rigidClass,
+} from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ReadoutKeyboard, type ReadoutPlane } from "./readout-keyboard";
 import "./chord-keyboard-row.css";
 
@@ -109,12 +116,16 @@ export function ChordRowFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="chord-row-cells">
-      {lead ?? <span />}
-      {children}
-      <Text variant="caption" tone="muted" className="tabular-nums">
+    <Stack direction="row" gap="sm" align="center" className="chord-row-cells">
+      <Rigid className="w-13">{lead}</Rigid>
+      <Fill>{children}</Fill>
+      <Text
+        variant="caption"
+        tone="muted"
+        className={cn("w-6 text-end tabular-nums", rigidClass())}
+      >
         {trail}
       </Text>
-    </div>
+    </Stack>
   );
 }

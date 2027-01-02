@@ -139,7 +139,7 @@ Steps:
     - `SiteFeeds.Feed` "tips"
     - `Pane.Register` "website-tips"
     - `Website.LearnEntry` "Tips" → `TipsNavItem`
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×9
     - `apps/website/shell` ×7
     - `apps/deploy/site-feeds/box` ×3
@@ -155,6 +155,9 @@ Steps:
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
+    - `primitives/css/fill.Fill`
+    - `primitives/css/rigid.Rigid`
+    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.SegmentedControl`
     - `primitives/dom/in-view.useInView`

@@ -22,12 +22,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 2 stylesheets declare padding or margin. The entry goes when this app is built from parts.",
   },
-  {
-    rule: "css:no-hand-built-shape:grid",
-    paths: ["plugins/curriculum/web/components/chords.css"],
-    kind: "debt",
-    task: "task-1797266006-ubl0no",
-    reason:
-      "Hand-built grid in CSS that <Grid> (primitives/css/grid) draws; not yet moved onto it, or declared a local part naming what Grid lacks.",
-  },
 ] satisfies Exemptions;

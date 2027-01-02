@@ -115,9 +115,14 @@ everywhere a reader can see it; the old name survives only as an internal identi
   - Exempts itself from:
     - `surface-parts/no-spacing-in-feature` — `.` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-    - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/apps/web/components/apps-gallery.css`, `plugins/pages/plugins/foundations/web/internal/cards/crossapp.css`, `plugins/pages/plugins/foundations/web/internal/cards/dataview.css`, `plugins/pages/plugins/privacy/web/components/privacy.css`, `plugins/pages/plugins/story/plugins/essay/web/components/story-essay.css`, `plugins/pages/plugins/tips/web/components/tips.css`, `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/crossapp.css` (local-part)
+    - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/dataview.css` (local-part)
+    - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/story/plugins/essay/web/components/story-essay.css` (local-part)
+    - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
     - `css:no-hand-built-shape:sideways-scroll` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
     - `css:no-hand-built-shape:hover-reveal` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/privacy/web/components/privacy.css` (local-part)
+    - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/tips/web/components/tips.css` (local-part)
 - Sub-plugins:
   - **`app-tiles`** — The website's app tile: <WebsiteAppTile symbol color />, an app's glyph on its vivid website colour as a diagonal gradient on a bounded squircle.
   - **`crawlable`** [exempt] [1 sub-plugin] — The website's pages on the server: the WebsitePages.Page collection every page plugin contributes its defineWebsitePage declaration to, and the public /robots.txt (allow all, pointing at the…

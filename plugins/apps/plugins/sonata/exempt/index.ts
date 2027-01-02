@@ -53,25 +53,54 @@ export default [
       "Not migrated to surface parts yet: 6 stylesheets declare padding or margin. The entry goes when this app is built from parts.",
   },
   {
-    rule: "css:no-hand-built-shape:grid",
-    paths: [
-      "plugins/chord-chart/web/components/chord-chart.css",
-      "plugins/rich/plugins/readout-keyboard/web/components/chord-keyboard-row.css",
-      "plugins/sources/plugins/chord-grid/web/chord-grid.css",
+    rule: "surface-parts:no-spacing-in-feature-css",
+    paths: ["plugins/chord-chart/web/components/chord-chart.css"],
+    kind: "local-part",
+    part: "ChordChart",
+    tried: [
+      {
+        part: "primitives/css/grid",
+        lacks:
+          "four equal columns that become two once the sheet is under 34rem, never three: Grid's count is fixed, or follows one cell width (task-1798849431-gu2fna)",
+      },
     ],
-    kind: "debt",
-    task: "task-1797265992-7axnr8",
+    reason: "The chord chart's sheet, four bars a row or two.",
+  },
+  {
+    rule: "surface-parts:no-spacing-in-feature-css",
+    paths: ["plugins/sources/plugins/chord-grid/web/chord-grid.css"],
+    kind: "local-part",
+    part: "ChordGridLegendAndCover",
+    tried: [
+      {
+        part: "primitives/css/grid",
+        lacks:
+          "two unequal columns aligned across every row (an example as wide as the widest, its meaning taking the rest), and rows that share the box's height for the cover's 3 by 2 tiles: Grid draws equal columns, with rows as tall as their content (task-1798849431-gu2fna)",
+      },
+    ],
     reason:
-      "Hand-built grid in CSS that <Grid> (primitives/css/grid) draws; not yet moved onto it, or declared a local part naming what Grid lacks.",
+      "The chord-grid editor's syntax legend (each example beside what it means) and a chord-grid song's cover (up to six chord boxes filling the cover).",
   },
   {
     rule: "hover-reveal-safety/no-hand-hover-reveal",
     paths: [
       "plugins/primitives/plugins/toolbar-control/web/internal/hover-expand.tsx",
     ],
-    kind: "debt",
-    task: "task-1797265992-7axnr8",
+    kind: "local-part",
+    part: "HoverExpandPanel",
+    tried: [
+      {
+        part: "primitives/hover-reveal",
+        lacks:
+          "a fold: its target fades but keeps its room at rest, where this opens from no width to its content's own; and a hold: this stays open while anything inside is pressed or the caller holds it (task-1798849436-bt2lhr)",
+      },
+      {
+        part: "primitives/css/grid",
+        lacks:
+          "a track that animates from no width to the content's: Grid's tracks are equal and at rest (task-1798849436-bt2lhr)",
+      },
+    ],
     reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
+      "The folded half of a toolbar control (the jog wheels' face, the volume slider): it opens sideways on hover, keyboard focus and touch.",
   },
 ] satisfies Exemptions;

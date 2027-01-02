@@ -19,7 +19,11 @@
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/overlay.Overlay`
+    - `primitives/css/rigid.Rigid`
+    - `primitives/css/rigid.rigidClass`
+    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
+    - `primitives/css/ui-kit.cn`
   - Exports (types): `ReadoutPlane`
   - Exports (values):
     - `ChordKeyboardRow`
@@ -32,7 +36,7 @@
     - `ui/tokens/chord-palette --chord-outside`
     - `ui/tokens/color-palette --accent`
     - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/density --space-sm`
+    - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/sonata/rich/chord-list`
     - `apps/sonata/rich/chord-readout`

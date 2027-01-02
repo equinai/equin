@@ -91,6 +91,7 @@ child plugin).
     - `apps/jukebox/explore`
     - `apps/jukebox/listen`
     - `apps/jukebox/shell`
+    - `apps/website/pages/download`
     - `primitives/css/surface-parts`
   - Imported by:
     - `apps/chord/shell`
@@ -100,6 +101,7 @@ child plugin).
     - `apps/jukebox/listen`
     - `apps/jukebox/shell`
     - `apps/pages/shell`
+    - `apps/website/pages/download`
     - `conversations/conversation-view/op-status`
     - `ui/tokens/surface-parts/customizer`
 - Sub-plugins:

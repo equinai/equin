@@ -1,4 +1,7 @@
 import { useRevealOnActive } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { Rigid } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   track,
@@ -55,23 +58,31 @@ function TipsListItem({
   });
   const publishedAt = new Date(entry.publishedAt);
   return (
-    <article
+    <Stack
+      as="article"
+      direction="row"
+      gap="none"
+      align="baseline"
       ref={reveal}
       className={cn("website-tips-item", focused && "is-focused")}
     >
-      <div className="website-tips-gutter">
+      <Rigid className="website-tips-gutter">
         <p>
           <TipDate publishedAt={publishedAt} />
         </p>
-      </div>
-      <TipCard
-        ref={seen}
-        values={entry.values}
-        publishedAt={publishedAt}
-        mediaAsset={(media) => siteFeedMediaAsset(entry.id, media.attachmentId)}
-        onMediaOpen={() => track("tip_media_open", { tip: entry.id })}
-        footer={<TipActions tip={entry.id} />}
-      />
-    </article>
+      </Rigid>
+      <Fill>
+        <TipCard
+          ref={seen}
+          values={entry.values}
+          publishedAt={publishedAt}
+          mediaAsset={(media) =>
+            siteFeedMediaAsset(entry.id, media.attachmentId)
+          }
+          onMediaOpen={() => track("tip_media_open", { tip: entry.id })}
+          footer={<TipActions tip={entry.id} />}
+        />
+      </Fill>
+    </Stack>
   );
 }

@@ -36,7 +36,7 @@ installer beside another's source. The installer's steps are written out in
     - `ThemeEngine.SubTheme` "equin download note"
     - `ThemeEngine.SubTheme` "equin download tabs"
     - `ThemeEngine.SubTheme` "equin download"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/website/shell` ×7
     - `primitives/collapsible` ×4
     - `primitives/css/spacing` ×3
@@ -53,6 +53,7 @@ installer beside another's source. The installer's steps are written out in
     - `primitives/css/grid.Grid`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/toggle-chip.SegmentedControl`
@@ -70,7 +71,6 @@ installer beside another's source. The installer's steps are written out in
   - Uses tokens:
     - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted`
@@ -79,6 +79,7 @@ installer beside another's source. The installer's steps are written out in
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/font-family --font-sans`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/surface-parts --part-card-fill`
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --font-weight-semibold`

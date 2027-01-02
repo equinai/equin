@@ -363,11 +363,13 @@ export function ChordsSection({
           </Stack>
         </Stack>
         <Sticky edge="bottom" className="chord-foot border-t border-border">
-          {hover === null ? (
-            <Legend />
-          ) : (
-            <HoverDetail hover={hover} ctx={ctx} />
-          )}
+          <Center axis="vertical" className="h-full">
+            {hover === null ? (
+              <Legend />
+            ) : (
+              <HoverDetail hover={hover} ctx={ctx} />
+            )}
+          </Center>
         </Sticky>
       </CollapsibleContent>
     </Collapsible>

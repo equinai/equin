@@ -1,6 +1,7 @@
 import { both, defineSubTheme } from "@plugins/ui/plugins/theme-engine/core";
 import { typeScaleGroup } from "@plugins/ui/plugins/tokens/plugins/type-scale/core";
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
+import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 
 /**
@@ -18,10 +19,17 @@ import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
  * - `code` 13.5px/1.6 — the install command.
  * - `tag` 13.5px/1.6, medium — For you / For your agent.
  *
- * The rhythm inside the column (4 / 5 / 8 / 10 / 12 / 14 / 22 / 24 / 28px)
- * and an 8px radius step (the copy button's corner). The larger distances —
- * 48px to the caveats, 56px to the closing cards, 64px to "Once it is running" — are the
- * page's score, in `download.css`.
+ * The rhythm inside the column (4 / 5 / 8 / 10 / 12 / 14 / 22 / 24 / 28px) and
+ * an 8px radius step (the copy button's corner). The larger distances — 48px
+ * to the caveats, 56px to the closing cards, 64px to "Once it is running" —
+ * are the page's score, in `download.css`.
+ *
+ * The closing cards (`Part.Card wash`): 20px × 22px in, an 18px corner, no
+ * shadow, and a light washing in from the top-left corner over the card's
+ * fill. The card's tone is the light at its strongest (10%), and the overlay,
+ * clear at that corner, covers it with the card's own fill by 55% of the way:
+ * one overlay, a light per tone — `attention` the tips' warm bulb, `accent`
+ * the accent's text blue.
  */
 export const equinDownloadTheme = defineSubTheme({
   id: "equin-download",
@@ -70,6 +78,20 @@ export const equinDownloadTheme = defineSubTheme({
       }),
     ),
     shapeGroup.fragment(both({ radius: "0.5rem" })),
+    surfacePartsGroup.fragment(
+      both({
+        partCardPadX: "1.375rem",
+        partCardBodyPadBottom: "1.25rem",
+        partCardRadius: "18px",
+        partCardShadow: "0 0 #0000",
+        partCardWashAttention:
+          "color-mix(in srgb, var(--website-tip-light) 10%, var(--part-card-fill))",
+        partCardWashAccent:
+          "color-mix(in srgb, var(--primary-text) 10%, var(--part-card-fill))",
+        partCardWashImage:
+          "radial-gradient(circle at 0 0, transparent, var(--part-card-fill) 55%)",
+      }),
+    ),
   ],
 });
 

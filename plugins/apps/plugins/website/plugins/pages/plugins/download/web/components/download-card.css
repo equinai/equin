@@ -1,24 +1,12 @@
-/* The download page's closing cards (Learn the tricks, Try it in your
- * browser first): one shape, told apart by their light — `--card-light`, set
- * by the card's tone from a token (the tips' warm light, the accent's text
- * blue). The light washes in from the card's top-left corner and tints the
- * icon's tile and its edge; the card itself is the site's card. */
-.download-card {
-  padding: 1.25rem 1.375rem;
-  border-radius: 18px;
-  background: radial-gradient(
-      circle at 0 0,
-      color-mix(in srgb, var(--card-light) 10%, transparent),
-      transparent 55%
-    ),
-    var(--card);
-}
-
-.download-card[data-tone="tips"] {
+/* What the download page's closing cards (Learn the tricks, Try it in your
+ * browser first) hold. The card itself is a washed `Part.Card` in the page
+ * theme's tokens; its tile is tinted with the same light (`--card-light`: the
+ * tips' warm light, the accent's text blue). */
+.download-card-tile[data-tone="tips"] {
   --card-light: var(--website-tip-light);
 }
 
-.download-card[data-tone="demo"] {
+.download-card-tile[data-tone="demo"] {
   --card-light: var(--primary-text);
 }
 
@@ -39,7 +27,7 @@
 
 /* The row: tile, words, pill, 16px apart — between the ramp's 14px and 22px,
  * the design's own. */
-.download-card .download-card-row {
+.download-card-row {
   gap: 1rem;
 }
 

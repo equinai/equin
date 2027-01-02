@@ -53,7 +53,6 @@ What exists today:
   - Exempts itself from:
     - `surface-parts/no-spacing-in-feature` — `plugins/curriculum/web/components/chords-section.tsx`, `plugins/song-index/web/components/song-index-gate.tsx`, `plugins/trainer/web/components/progress-panel.tsx`, `plugins/trainer/web/components/song-card.tsx` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-    - `css:no-hand-built-shape:grid` — `plugins/curriculum/web/components/chords.css` (debt)
 - Sub-plugins:
   - **`curriculum`** [exempt] — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live…
   - **`isle-building`** — Chord's building on Isle: the bandstand, a Belle-Époque park music kiosk — cast-iron columns, a swooping green copper roof with a gilt lyre vane, a stage set with piano, bass, guitar, accordion and…

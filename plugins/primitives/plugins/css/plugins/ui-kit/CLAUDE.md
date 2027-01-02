@@ -1038,8 +1038,8 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×5
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 554 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×153
+  - Imported by: 555 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×154
     - `primitives` ×124
     - `conversations` ×56
     - `page` ×27

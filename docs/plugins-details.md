@@ -1272,7 +1272,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `surface-parts/no-spacing-in-feature` — `plugins/curriculum/web/components/chords-section.tsx`, `plugins/song-index/web/components/song-index-gate.tsx`, `plugins/trainer/web/components/progress-panel.tsx`, `plugins/trainer/web/components/song-card.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-          - `css:no-hand-built-shape:grid` — `plugins/curriculum/web/components/chords.css` (debt)
       - Plugins:
         - **`curriculum`** — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, read from the one chord_catalog row, which the supervised chord.catalog.build job writes once per loaded index and per change of the sorting rules, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
           - Server:
@@ -15585,8 +15584,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-          - `css:no-hand-built-shape:grid` — `plugins/chord-chart/web/components/chord-chart.css`, `plugins/rich/plugins/readout-keyboard/web/components/chord-keyboard-row.css`, `plugins/sources/plugins/chord-grid/web/chord-grid.css` (debt)
-          - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/primitives/plugins/toolbar-control/web/internal/hover-expand.tsx` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/chord-chart/web/components/chord-chart.css` (local-part)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/sources/plugins/chord-grid/web/chord-grid.css` (local-part)
+          - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/primitives/plugins/toolbar-control/web/internal/hover-expand.tsx` (local-part)
       - Plugins:
         - **`audio`** — Audio playback umbrella for Sonata: engine + instruments.
           - Plugins:
@@ -15782,7 +15782,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SonataPlayer.Display` "Chord grid" → `ChordChart`
               - `ConfigV2.WebRegister` "config"
               - `Sonata.ViewOption` "chord-chart-lyrics"
-            - Uses: 28 symbols — full list in [`plugins/apps/plugins/sonata/plugins/chord-chart/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/chord-chart/REFERENCE.md)
+            - Uses: 29 symbols — full list in [`plugins/apps/plugins/sonata/plugins/chord-chart/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/chord-chart/REFERENCE.md)
               - `apps/sonata/rich/chord-label` ×3
               - `apps/sonata/session` ×3
               - `apps/sonata/lyric-line` ×2
@@ -15795,6 +15795,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.ResourceErrorInline`
               - `primitives/css/center.Center`
               - `primitives/css/column.Column`
+              - `primitives/css/fill.Fill`
               - `primitives/css/halo.Halo`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/script-var.defineScriptVar`
@@ -17654,7 +17655,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/fill.Fill`
                   - `primitives/css/line.Line`
                   - `primitives/css/overlay.Overlay`
+                  - `primitives/css/rigid.Rigid`
+                  - `primitives/css/rigid.rigidClass`
+                  - `primitives/css/spacing.Stack`
                   - `primitives/css/text.Text`
+                  - `primitives/css/ui-kit.cn`
                 - Exports (types): `ReadoutPlane`
                 - Exports (values):
                   - `ChordKeyboardRow`
@@ -17667,7 +17672,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/chord-palette --chord-outside`
                   - `ui/tokens/color-palette --accent`
                   - `ui/tokens/color-palette --foreground`
-                  - `ui/tokens/density --space-sm`
+                  - `ui/tokens/shape --spacing`
                 - Imported by:
                   - `apps/sonata/rich/chord-list`
                   - `apps/sonata/rich/chord-readout`
@@ -19113,9 +19118,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-          - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/apps/web/components/apps-gallery.css`, `plugins/pages/plugins/foundations/web/internal/cards/crossapp.css`, `plugins/pages/plugins/foundations/web/internal/cards/dataview.css`, `plugins/pages/plugins/privacy/web/components/privacy.css`, `plugins/pages/plugins/story/plugins/essay/web/components/story-essay.css`, `plugins/pages/plugins/tips/web/components/tips.css`, `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/crossapp.css` (local-part)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/foundations/web/internal/cards/dataview.css` (local-part)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/story/plugins/essay/web/components/story-essay.css` (local-part)
+          - `css:no-hand-built-shape:grid` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
           - `css:no-hand-built-shape:sideways-scroll` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
           - `css:no-hand-built-shape:hover-reveal` — `plugins/pages/plugins/story/plugins/data-views/web/internal/styles.ts` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/privacy/web/components/privacy.css` (local-part)
+          - `surface-parts:no-spacing-in-feature-css` — `plugins/pages/plugins/tips/web/components/tips.css` (local-part)
       - Plugins:
         - **`app-tiles`** — The website's app tile: <WebsiteAppTile symbol color />, an app's glyph on its vivid website colour as a diagonal gradient on a bounded squircle.
           - Web:
@@ -19698,7 +19708,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ThemeEngine.SubTheme` "equin download note"
                   - `ThemeEngine.SubTheme` "equin download tabs"
                   - `ThemeEngine.SubTheme` "equin download"
-                - Uses: 38 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/download/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/download/REFERENCE.md)
+                - Uses: 39 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/download/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/download/REFERENCE.md)
                   - `apps/website/shell` ×7
                   - `primitives/collapsible` ×4
                   - `primitives/css/spacing` ×3
@@ -19715,6 +19725,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/grid.Grid`
                   - `primitives/css/rigid.rigidClass`
                   - `primitives/css/scroll.Scroll`
+                  - `primitives/css/surface-parts.Part`
                   - `primitives/css/text.Text`
                   - `primitives/css/theme-boundary.Theme`
                   - `primitives/css/toggle-chip.SegmentedControl`
@@ -19732,7 +19743,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses tokens:
                   - `ui/tokens/color-palette --background`
                   - `ui/tokens/color-palette --border`
-                  - `ui/tokens/color-palette --card`
                   - `ui/tokens/color-palette --faint-foreground`
                   - `ui/tokens/color-palette --foreground`
                   - `ui/tokens/color-palette --muted`
@@ -19741,6 +19751,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/font-family --font-mono`
                   - `ui/tokens/font-family --font-sans`
                   - `ui/tokens/shape --spacing`
+                  - `ui/tokens/surface-parts --part-card-fill`
                   - `ui/tokens/type-scale --font-weight-medium`
                   - `ui/tokens/type-scale --font-weight-normal`
                   - `ui/tokens/type-scale --font-weight-semibold`
@@ -19878,6 +19889,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/website/shell.WebsiteHeader`
                   - `apps/website/shell.WebsiteHero`
                   - `apps/website/shell.websitePagePart`
+                  - `primitives/css/grid.Grid`
                   - `primitives/css/script-var.defineScriptVar`
                   - `primitives/css/ui-kit.Button`
                   - `primitives/dom/viewport-insets.useBottomReserve`
@@ -19902,6 +19914,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --muted-foreground`
                   - `ui/tokens/color-palette --primary`
                   - `ui/tokens/color-palette --success`
+                  - `ui/tokens/density --space-md`
             - **`story`** — The story page of the equin website: the /about/story pane answering 'how did equin come to be?', its entry in the header's Learn menu, and the WebsiteStory.Section slot the story is written into. The story page of the equin website on the server: its sitemap entry (WebsitePages.Page).
               - Web:
                 - Slots: `WebsiteStory.Section`
@@ -20030,7 +20043,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SiteFeeds.Feed` "tips"
                   - `Pane.Register` "website-tips"
                   - `Website.LearnEntry` "Tips" → `TipsNavItem`
-                - Uses: 45 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md)
+                - Uses: 48 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md)
                   - `primitives/css/ui-kit` ×9
                   - `apps/website/shell` ×7
                   - `apps/deploy/site-feeds/box` ×3
@@ -20046,6 +20059,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `network/live/live-state.ResourceErrorInline`
                   - `primitives/copy-to-clipboard.useCopyToClipboard`
                   - `primitives/css/center.Center`
+                  - `primitives/css/fill.Fill`
+                  - `primitives/css/rigid.Rigid`
+                  - `primitives/css/spacing.Stack`
                   - `primitives/css/text.Text`
                   - `primitives/css/toggle-chip.SegmentedControl`
                   - `primitives/dom/in-view.useInView`
@@ -45200,7 +45216,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Exemptions:
                 - Exempted by:
                   - `apps/plugin-studio` (2 debt)
-                  - `apps/sonata` (1 debt)
+                  - `apps/sonata` (0 debt)
                   - `conversations` (1 debt)
                   - `page` (2 debt)
                   - `primitives` (0 debt)
@@ -65246,8 +65262,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 231 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
-              - `apps` ×77
+            - Imported by: 233 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+              - `apps` ×79
               - `primitives` ×38
               - `conversations` ×29
               - `debug` ×18
@@ -65292,8 +65308,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Grid`
               - `gridFullRowClass`
           - Cross-plugin:
-            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
-              - `apps` ×24
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
+              - `apps` ×25
               - `primitives` ×9
               - `conversations` ×4
               - `debug` ×4
@@ -65824,8 +65840,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Rigid`
               - `rigidClass`
           - Cross-plugin:
-            - Imported by: 177 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
-              - `apps` ×53
+            - Imported by: 179 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
+              - `apps` ×55
               - `conversations` ×31
               - `primitives` ×24
               - `debug` ×14
@@ -66128,8 +66144,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 548 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×150
+            - Imported by: 550 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×152
               - `conversations` ×87
               - `primitives` ×63
               - `debug` ×39
@@ -66364,8 +66380,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/surface-parts` ×51
               - `ui/tokens/density` ×10
               - `ui/tokens/color-palette` ×7
-            - Imported by: 48 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
-              - `apps` ×16
+            - Imported by: 49 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `apps` ×17
               - `debug` ×11
               - `primitives` ×6
               - `tasks` ×5
@@ -66886,8 +66902,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 554 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×153
+            - Imported by: 555 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×154
               - `primitives` ×124
               - `conversations` ×56
               - `page` ×27
@@ -85930,9 +85946,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 459 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 460 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×100
-              - `apps` ×98
+              - `apps` ×99
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28
@@ -86174,6 +86190,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/jukebox/explore`
               - `apps/jukebox/listen`
               - `apps/jukebox/shell`
+              - `apps/website/pages/download`
               - `primitives/css/surface-parts`
             - Imported by:
               - `apps/chord/shell`
@@ -86183,6 +86200,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/jukebox/listen`
               - `apps/jukebox/shell`
               - `apps/pages/shell`
+              - `apps/website/pages/download`
               - `conversations/conversation-view/op-status`
               - `ui/tokens/surface-parts/customizer`
           - Plugins:

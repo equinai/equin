@@ -322,10 +322,7 @@
 }
 
 .website-tips-item {
-  display: grid;
-  grid-template-columns: 9.375rem minmax(0, 1fr);
   gap: 2rem;
-  align-items: baseline;
   padding: 2.5rem 0;
   border-top: 1px solid var(--border);
   scroll-margin-top: calc(var(--chrome-pane-h) + 4.5rem);
@@ -334,6 +331,10 @@
 .website-tips-item:first-child {
   border-top: 0;
   padding-top: 1rem;
+}
+
+.website-tips-gutter {
+  width: 9.375rem;
 }
 
 .website-tips-gutter p {
@@ -565,8 +566,6 @@
   }
 
   .website-tips-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
     padding: 1.75rem 0;
   }
 

@@ -42,7 +42,7 @@ either rule.
 - Exemptions:
   - Exempted by:
     - `apps/plugin-studio` (2 debt)
-    - `apps/sonata` (1 debt)
+    - `apps/sonata` (0 debt)
     - `conversations` (1 debt)
     - `page` (2 debt)
     - `primitives` (0 debt)
