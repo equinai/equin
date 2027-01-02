@@ -44848,7 +44848,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 260 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 262 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×88
               - `primitives` ×38
               - `conversations` ×30
@@ -44856,9 +44856,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug` ×12
               - `tasks` ×9
               - `apps-core` ×7
+              - `framework` ×5
               - `reports` ×5
               - `companions` ×4
-              - `framework` ×4
               - `active-data` ×3
               - `config_v2` ×3
               - `infra` ×3
@@ -44879,6 +44879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reorder/node-types`
               - `runs`
               - `screenshot`
+              - `stats`
               - `tag-tree/picker`
           - Exemptions:
             - Exempts itself from:
@@ -44908,6 +44909,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `framework/tooling/web-artifacts/served-paths.isWorkerChunkPath`
                   - `packages/deadline.armAwakeDeadline`
+                  - `primitives/dom/in-view.DEFERRED_ATTR`
                 - Exports (types):
                   - `DrawnScheme`
                   - `Flatness`
@@ -44931,7 +44933,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `waitForNotBusy`
                   - `waitForScreenReady`
               - Cross-plugin:
-                - Imported by: 82 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
+                - Imported by: 83 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
                   - `apps` ×27
                   - `primitives` ×14
                   - `conversations` ×12
@@ -44948,8 +44950,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `reports/main-thread-stall`
                   - `runs`
                   - `shell/notifications`
+                  - `stats`
               - Exemptions:
-                - Exempts itself from: `box-presence/no-raw-box-presence` — `core/internal/busy.ts` (sanctioned)
+                - Exempts itself from:
+                  - `box-presence/no-raw-box-presence` — `core/internal/busy.ts` (sanctioned)
+                  - `intersection-observer-safety/no-raw-intersection-observer` — `core/internal/busy.ts` (sanctioned)
         - **`exempt`** — Inverted exemptions: a plugin declares, in its own exempt/index.ts, which of its files may violate which lint rule or check — with a reason, and a task when it is debt. The manifest types, the generated rule-id union, the file-category vocabulary rule owners scope by, and the one loader + hit-recording matcher the ESLint config, the type-check worker and the check runner all read.
           - Cross-plugin:
             - Imported by:
@@ -45392,7 +45397,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `plugin-meta/plugin-records/specifier` (0 debt)
             - **`intersection-observer-safety`** — intersection-observer-safety lint rule: no-raw-intersection-observer
               - Exemptions:
-                - Exempted by: `primitives/dom/in-view` (0 debt)
+                - Exempted by:
+                  - `framework/tooling/e2e-harness/page-ready` (0 debt)
+                  - `primitives/dom/in-view` (0 debt)
             - **`marker-scan-safety`** — marker-scan-safety lint rule: no-adhoc-marker-scan
               - Exemptions:
                 - Exempted by:
@@ -69502,7 +69509,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TAP_SLOP`
               - `touchActionAllows`
               - `wheelZoomFactor`
-        - **`in-view`** — The one sanctioned home for new IntersectionObserver: createInViewWatcher(onChange, options) is the DOM layer, owning the WeakSet enrollment rule so a re-enrollment pass costs nothing, and useInView(target, onChange, {deps}) is the React layer — observes one element, hands the most recent entry of each batch to a stabilised callback, and rebuilds the observer only when deps change (the rebuild is what re-delivers against a still-intersecting element). <MountWhenNear fallback scrollRoot?> mounts a heavy section only once its box nears the visible part of its scroller, then keeps it (a dashboard pays for what is on screen, not for every section below the fold). useNear(boxRef, {rootMargin?, scrollRoot?}) is the non-latching read: whether the box is near the visible part of its scroller now, following it both ways (false in a hidden subtree) — for what a list row holds only while it can be seen, such as its live reads.
+        - **`in-view`** — The one sanctioned home for new IntersectionObserver: createInViewWatcher(onChange, options) is the DOM layer, owning the WeakSet enrollment rule so a re-enrollment pass costs nothing, and useInView(target, onChange, {deps}) is the React layer — observes one element, hands the most recent entry of each batch to a stabilised callback, and rebuilds the observer only when deps change (the rebuild is what re-delivers against a still-intersecting element). <MountWhenNear deferredHeight scrollRoot?> mounts a heavy section only once its box nears the visible part of its scroller, then keeps it (a dashboard pays for what is on screen, not for every section below the fold); once known to be far, its empty box is marked deferred (DEFERRED_ATTR, core), not aria-busy. useNear(boxRef, {rootMargin?, scrollRoot?}) is the non-latching read: whether the box is near the visible part of its scroller now, following it both ways (false in a hidden subtree) — for what a list row holds only while it can be seen, such as its live reads.
           - Web:
             - Uses:
               - `primitives/dom/page-styles.usePageStylesApplied`
@@ -69520,10 +69527,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useInView`
               - `useNear`
           - Cross-plugin:
-            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
+            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
               - `apps` ×9
               - `primitives` ×6
               - `conversations` ×4
+              - `framework/tooling/e2e-harness/page-ready`
               - `hints`
               - `media/player`
               - `network/live/live-state`
@@ -69533,6 +69541,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `intersection-observer-safety/no-raw-intersection-observer` — `web/internal/in-view.ts` (sanctioned)
               - `react-compiler:no-silent-skips` — `web/internal/in-view.ts` (debt)
+          - Core:
+            - Exports (values): `DEFERRED_ATTR`
         - **`indexed-db-failure`** — What an IndexedDB failure is about, from the error alone: idbFailureOf(err) answers suspended (WebKit cut this context's work short because its page or process was suspended — isSuspensionAbort), unavailable (the browser's own storage failed or refused: UnknownError, QuotaExceededError, SecurityError — Safari's "Error looking up record in object store by key range" among them) or fault (anything else: the caller's own bug, to fail loudly). Plain functions with no other import, so a self-contained worker bundle can inline it.
           - Cross-plugin:
             - Imported by:
@@ -71403,7 +71413,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 280 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 279 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×95
           - `ui` ×28
           - `conversations` ×26
@@ -71434,7 +71444,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `music/background`
           - `screenshot`
           - `search/quick-find`
-          - `stats`
           - `tag-tree/picker`
     - **`log-channels`** — Persistent log-channel substrate: clientLog browser emitter that buffers and flushes log lines over plain HTTP to the per-worktree JSONL files. Server barrel owns Log/persist/registry and the /api/logs/emit + /ws/logs routes; debug/logs is the viewer.
       - Server:
@@ -78833,7 +78842,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/toggle-chip.ToggleChip`
       - `primitives/dom/auto-scroll.findScrollParent`
       - `primitives/dom/in-view.MountWhenNear`
-      - `primitives/loading.Loading`
       - `primitives/pane.defineRoute`
       - `primitives/pane.Pane`
       - `primitives/pane.PaneChrome`
@@ -78847,7 +78855,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Uses tokens:
       - `ui/tokens/color-palette --muted-foreground`
       - `ui/tokens/density --space-lg`
-      - `ui/tokens/shape --spacing`
     - Imported by:
       - `stats/commits`
       - `stats/cost`
@@ -86131,7 +86138,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 460 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 459 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×100
               - `apps` ×99
               - `primitives` ×67
@@ -86145,10 +86152,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra` ×7
               - `reorder` ×6
               - `apps-core` ×5
-              - `stats` ×5
               - `config_v2` ×4
               - `review` ×4
               - `shell` ×4
+              - `stats` ×4
               - `build` ×3
               - `active-data` ×2
               - `auth` ×2

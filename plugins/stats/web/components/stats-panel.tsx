@@ -4,7 +4,6 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { MountWhenNear } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Stats } from "../slots";
 import { StatsProvider, useShowEmptyDays } from "./stats-context";
 
@@ -55,7 +54,7 @@ function StatsContent() {
                       Stats a 0.5–2.5 s frame, and started every card's reads. */}
                 <MountWhenNear
                   scrollRoot={findScrollParent}
-                  fallback={<Loading variant="block" className="h-72 w-full" />}
+                  deferredHeight="18rem"
                 >
                   <item.component />
                 </MountWhenNear>

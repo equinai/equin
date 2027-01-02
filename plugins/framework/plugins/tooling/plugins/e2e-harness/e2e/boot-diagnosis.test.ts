@@ -23,10 +23,9 @@ function stalledPage(
       first: () => ({
         waitFor: () => Promise.reject(over.waitError ?? playwrightTimeout),
       }),
-      evaluateAll:
-        selector === '[aria-busy="true"]'
-          ? async () => []
-          : (over.matches ?? (async () => ({ matches: 0, firstBox: "?" }))),
+      evaluateAll: selector.startsWith('[aria-busy="true"]')
+        ? async () => []
+        : (over.matches ?? (async () => ({ matches: 0, firstBox: "?" }))),
     }),
   };
   return page as unknown as Page;
@@ -52,7 +51,7 @@ describe("waitForMarker", () => {
         "boot: #app not visible after 5ms",
         "  url: http://app.test/home",
         "  marker: no element matches",
-        "  loading: nothing aria-busy on the page",
+        "  loading: no region",
         '  page text: "Loading the app"',
         "  frames: none",
       ].join("\n"),
@@ -80,7 +79,7 @@ describe("waitForMarker", () => {
         "boot: #app not visible after 5ms",
         "  url: http://app.test/home",
         "  marker: (could not read: page closed)",
-        "  loading: nothing aria-busy on the page",
+        "  loading: no region",
         "  page text: (could not read: no answer within 20ms)",
         "  describe: (could not read: no canvas)",
       ].join("\n"),

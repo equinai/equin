@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
+import { DEFERRED_ATTR } from "../../core";
 import { createInViewWatcher } from "./in-view";
 
 export type MountWhenNearProps = {
   /** What to mount once the box first comes near the visible part of its scroller. */
   children: ReactNode;
   /**
-   * Drawn until then, in the content's place. Give it about the height the
-   * content will take: a fallback much shorter than the content brings every
-   * later box near at once, which is the cost this component exists to avoid.
+   * The empty box's height until then, a CSS length. Give it about what the
+   * content will take: a box much shorter than the content brings every later
+   * box near at once, which is the cost this component exists to avoid.
+   *
+   * A height, not a node to draw: a deferred section is not loading, and a
+   * `<Loading>` drawn in its place told everything that reads `aria-busy` that
+   * the page never finished.
    */
-  fallback: ReactNode;
+  deferredHeight: string;
   /**
    * How far outside the scroller's visible box still counts as near
    * (IntersectionObserver `rootMargin`; percentages are of the scroller).
@@ -41,6 +46,11 @@ export type MountWhenNearProps = {
  * mounts too, so a section nobody scrolls to costs neither the main thread
  * nor the server.
  *
+ * The box says which of three states it is in: `aria-busy` until the first
+ * observation (not known yet whether it is on screen), `data-deferred`
+ * (`DEFERRED_ATTR`) once known to be far, neither once mounted — from there
+ * the content speaks for itself.
+ *
  * Until a section mounts, find-in-page and print do not see it.
  *
  * Not a virtualizer: a mounted section stays mounted. For a long list of
@@ -48,12 +58,13 @@ export type MountWhenNearProps = {
  */
 export function MountWhenNear({
   children,
-  fallback,
+  deferredHeight,
   rootMargin = "50% 0px",
   scrollRoot,
 }: MountWhenNearProps) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  const [sight, setSight] = useState<"unknown" | "far" | "near">("unknown");
+  const near = sight === "near";
   // the scroller is decided by the page's styles: none is known before they apply
   const styled = usePageStylesApplied();
 
@@ -72,7 +83,7 @@ export function MountWhenNear({
         : found;
     const watcher = createInViewWatcher(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setNear(true);
+        setSight(entries.some((e) => e.isIntersecting) ? "near" : "far");
       },
       { root, rootMargin },
     );
@@ -80,5 +91,14 @@ export function MountWhenNear({
     return () => watcher.disconnect();
   }, [near, rootMargin, scrollRoot, styled]);
 
-  return <div ref={boxRef}>{near ? children : fallback}</div>;
+  return (
+    <div
+      ref={boxRef}
+      aria-busy={sight === "unknown" || undefined}
+      {...{ [DEFERRED_ATTR]: sight === "far" ? "" : undefined }}
+      style={near ? undefined : { height: deferredHeight }}
+    >
+      {near ? children : null}
+    </div>
+  );
 }

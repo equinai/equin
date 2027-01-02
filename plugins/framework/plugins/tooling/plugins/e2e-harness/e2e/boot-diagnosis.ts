@@ -93,8 +93,8 @@ async function describeBootStall(
     signal("loading", async () => {
       const busy = await busyRegions(page);
       return busy.length === 0
-        ? "loading: nothing aria-busy on the page"
-        : `loading: ${String(busy.length)} aria-busy region(s): ${busy.slice(0, 5).join(" | ")}`;
+        ? "loading: no region"
+        : `loading: ${String(busy.length)} region(s): ${busy.slice(0, 5).join(" | ")}`;
     }),
     signal("page text", async () => {
       const raw = await page.evaluate(() => document.body.innerText);

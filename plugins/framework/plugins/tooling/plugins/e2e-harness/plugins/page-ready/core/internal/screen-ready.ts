@@ -17,6 +17,7 @@ import { ELEMENT_TIMEOUT_MS, waitFor } from "./wait";
  *     page must be tracked from its first request — `trackPageNetwork`).
  *  3. **no loader** — no visible `aria-busy` region (`waitForNotBusy`): work a
  *     page waits on can run where its requests do not show (a SharedWorker).
+ *     A section deferred because it is off screen is no loader.
  *
  * `blank` is a page that never painted within the budget — never a capture to
  * hand back as evidence. `ready` with `stillBusy` non-empty settled its

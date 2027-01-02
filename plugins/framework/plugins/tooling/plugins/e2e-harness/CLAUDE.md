@@ -325,7 +325,7 @@ is not counted. On `/demo` the page goes idle while the host is still booting
 in its worker (its modules, then its database: seconds of work with nothing in
 flight). For "the app has settled", wait on what the page shows: a marker, or
 `waitForNotBusy(page)` (`page-ready/core/internal/busy.ts`) — no visible `aria-busy` region left,
-the state every `Loading` renders. `screenshot.ts` waits for both (`waitForScreenReady`, the rule the agent browser's `capturePair` applies too).
+the state every `Loading` renders (a section deferred because it is off screen is not one). `screenshot.ts` waits for both (`waitForScreenReady`, the rule the agent browser's `capturePair` applies too).
 
 For the same reason, `page.on("websocket")` and `routeWebSocket` see nothing of
 the live sockets: frame assertions and socket faults go through
@@ -721,7 +721,7 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `RUN_CUTTING_SLEEP_MS`
     - `sleepThatCutRun`
 - Cross-plugin:
-  - Imported by: 260 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 262 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×88
     - `primitives` ×38
     - `conversations` ×30
@@ -729,9 +729,9 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `debug` ×12
     - `tasks` ×9
     - `apps-core` ×7
+    - `framework` ×5
     - `reports` ×5
     - `companions` ×4
-    - `framework` ×4
     - `active-data` ×3
     - `config_v2` ×3
     - `infra` ×3
@@ -752,6 +752,7 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `reorder/node-types`
     - `runs`
     - `screenshot`
+    - `stats`
     - `tag-tree/picker`
 - Exemptions:
   - Exempts itself from:
