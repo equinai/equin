@@ -79,7 +79,7 @@ field, not prose in `reason`:
 - What the file builds is checked against `tried` by the part's owner:
   `css:local-part-tried-what-it-hand-builds` (`primitives/css`) fails a local
   part whose file hand-builds a grid, a sideways scroller or a hover reveal
-  (`findHandBuiltShapes`, `primitives/css/core`) without naming
+  (class names, style keys and CSS strings alike) without naming
   `primitives/css/grid`, `primitives/css/scroll` or `primitives/hover-reveal`.
   The same claim is what lets a feature file keep such a shape at all:
   `css:no-hand-built-shape` (every feature stylesheet and CSS string) accepts a

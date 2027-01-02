@@ -1,9 +1,11 @@
 import ts from "typescript";
 import type { FileFold } from "@plugins/plugin-meta/plugins/plugin-records/core";
 import {
+  findHandBuiltShapes,
   findHandBuiltShapesInCss,
   firstPerShape,
   type HandBuiltShapeHit,
+  type HandBuiltShapeId,
 } from "../core";
 
 // The per-file half of `css:no-hand-built-shape`, as a fold kept along the
@@ -93,15 +95,36 @@ export function handBuiltShapesOf(
   );
 }
 
+/**
+ * Every shape a file hand-builds in any spelling: its CSS (a stylesheet, or a
+ * module's CSS strings), and a module's class names and style keys. What a
+ * local part of the file must name in `tried`.
+ */
+export function allHandBuiltShapesOf(
+  path: string,
+  text: string,
+): HandBuiltShapeHit[] {
+  return firstPerShape([
+    ...handBuiltShapesOf(path, text),
+    ...findHandBuiltShapes(path, text),
+  ]);
+}
+
 /** One place a feature file hand-builds a shape. */
 export interface ShapeHit extends HandBuiltShapeHit {
   /** Repo-relative path. */
   path: string;
+  /** Every shape the file builds, class names included ({@link allHandBuiltShapesOf}). */
+  builds: HandBuiltShapeId[];
 }
 
 export const handBuiltShapeFold: FileFold<null, ShapeHit[]> = {
   url: import.meta.url,
-  scan: (src, rel) =>
-    handBuiltShapesOf(rel, src).map((hit) => ({ ...hit, path: rel })),
+  scan: (src, rel) => {
+    const hits = handBuiltShapesOf(rel, src);
+    if (hits.length === 0) return [];
+    const builds = allHandBuiltShapesOf(rel, src).map((h) => h.shape);
+    return hits.map((hit) => ({ ...hit, path: rel, builds }));
+  },
   combine: (parts) => parts.flat(),
 };

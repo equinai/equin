@@ -910,6 +910,7 @@ entries it was raised to abandon. To undo `v2`, go to `v3`.
   - Core: `@plugins/framework/plugins/tooling/plugins/checks/core/testing`
     - `createReadSetRepo` — Create the repo holding `files` (repo-relative path → content), committed.
     - `listRepoFiles` — Every repo-relevant path, repo-relative and sorted: tracked + untracked-not- ignored, minus index entries whose file is gone from the worktree — EXACTLY the membership `computeTreeHash` folds into the check cache key.
+    - `runCheckOver` — Run `check` over the fixture repo's current tree the way the runner does: its `ctx.repo()` is the repo's file set, its exemptions are the repo's own manifests, and its result is failed for every exemption of its ids that suppressed nothing.
     - Types: `ReadSetRepo`
 - Sub-plugins:
   - **`app-css-utilities-in-sync`**

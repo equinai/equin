@@ -6,7 +6,8 @@ import {
   loadExemptions,
   type ResolvedExemption,
 } from "@plugins/framework/plugins/tooling/plugins/exempt/core";
-import { findHandBuiltShapes, HAND_BUILT_SHAPES } from "../core";
+import { HAND_BUILT_SHAPES } from "../core";
+import { allHandBuiltShapesOf } from "./hand-built-shape.scan";
 
 /**
  * What a local part's file hand-builds that its `tried` does not name: for each
@@ -26,7 +27,7 @@ export function untriedShapes(
     // is a stale path, which exempt:manifests-valid reports.
     if (text === null) continue;
     const tried = new Set<string>(e.tried.map((t) => t.part));
-    for (const hit of findHandBuiltShapes(e.target, text)) {
+    for (const hit of allHandBuiltShapesOf(e.target, text)) {
       const shape = HAND_BUILT_SHAPES[hit.shape];
       if (tried.has(shape.part)) continue;
       problems.push(
