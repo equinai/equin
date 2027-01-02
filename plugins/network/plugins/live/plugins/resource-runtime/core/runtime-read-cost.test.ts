@@ -212,4 +212,33 @@ describe("readCost: a per-read rule", () => {
     expect(reports).toHaveLength(1);
     expect(reports[0]).toContain('"mem" is declared readCost "memory"');
   });
+
+  test("a rule that throws fails its own read only: the next one answers, and no place is kept", async () => {
+    // Three throws: as many as the tuple has places (READ_KEY_SHARE), so a
+    // place kept by each would leave the next read waiting for good.
+    let throws = 3;
+    const h = createHarness();
+    h.runtime.defineExternalResource({
+      key: "mem",
+      mode: "invalidate",
+      schema: z.string(),
+      readCost: () => {
+        if (throws > 0) {
+          throws--;
+          throw new Error("rule broke");
+        }
+        return "memory";
+      },
+      loader: () => Promise.resolve("v"),
+    });
+    for (let i = 0; i < 3; i++) {
+      expect((await get(h, "mem")).status).toBe(500);
+    }
+    expect(throws).toBe(0); // each read asked the rule again
+    const answered = await Promise.race([
+      get(h, "mem").then((res) => res.status),
+      new Promise<string>((r) => setTimeout(() => r("still waiting"), 500)),
+    ]);
+    expect(answered).toBe(200);
+  });
 });

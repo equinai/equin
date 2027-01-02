@@ -58,8 +58,10 @@ byte-identical to the plain deduplicator, which is what every read-only caller w
   supersession two flights are live under one key, and the older one settling must
   not evict the newer entry — that would send the next arrival on a third redundant
   run and, worse, let it join a flight that had already been refused. The identity
-  is a `token` minted before `fn` runs, not the promise, so a synchronously-throwing
-  `fn` still releases correctly.
+  is a `token` minted before `fn` runs, not the promise.
+- **A flight is stored before it can settle.** `fn` runs in the starter's frame, and
+  its synchronous throw becomes the flight's rejection, released a microtask later
+  like any other: callers of the same step share the error, the next one runs fresh.
 - **`startedAt` is stamped before `fn` is invoked**, not at its first real read, so
   a flight queued behind an admission gate looks older than it is. Deliberate: it
   yields false refusals (one extra run) and never a false join.

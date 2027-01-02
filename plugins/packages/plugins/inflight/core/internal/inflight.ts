@@ -179,10 +179,7 @@ export function createInflight(
       // the body could have read anything (see `InflightOptions.notBefore`).
       const startedAt = performance.now();
       // This flight's identity, minted before `fn` runs. The settle handler
-      // compares it against whatever record holds the key at that moment,
-      // rather than against the flight promise — which is still uninitialized
-      // while `fn` executes, so a synchronously-throwing `fn` would settle
-      // against a binding it cannot read.
+      // compares it against whatever record holds the key at that moment.
       const token = {};
       // Release in `finally` so a rejection clears the key too — the next caller
       // retries fresh instead of inheriting a stale failed promise forever. The
@@ -199,9 +196,20 @@ export function createInflight(
           if (pending.get(key)?.token === token) pending.delete(key);
         },
       };
+      // `fn` runs now, in the starter's frame, and a synchronous throw becomes
+      // a rejected body. Awaiting the body is what makes the release below
+      // always run on a later turn than the `pending.set` under it: a flight
+      // is stored before it can settle, so none is stored after its release
+      // and kept for good.
+      let body: Promise<T>;
+      try {
+        body = fn(flight);
+      } catch (err) {
+        body = Promise.reject(err);
+      }
       const p = (async () => {
         try {
-          return await fn(flight);
+          return await body;
         } finally {
           if (pending.get(key)?.token === token) pending.delete(key);
         }

@@ -1477,6 +1477,18 @@ interface FlightBegan {
   at: number | undefined;
 }
 
+/**
+ * Run `start` now, its synchronous throw turned into a rejection: whatever is
+ * released when the promise settles is then released however the work ends.
+ */
+function startAsync<T>(start: () => Promise<T>): Promise<T> {
+  try {
+    return start();
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+
 /** One reader flight's place among its tuple's (`readerPlace`). */
 interface ReaderPlace {
   /** Resolves when the place is granted; undefined when it was free at once. */
@@ -4670,19 +4682,16 @@ export function createResourceRuntime(
     );
   }
   // `then` under the entry's floor. Never throws synchronously: a throw while
-  // taking the floor rejects the returned promise, so a caller's rejection
-  // handler (a point batch failing its members) always runs.
+  // taking the floor, or from `then`, rejects the returned promise, so a
+  // caller's rejection handler (a point batch failing its members) always runs.
   function withReadFloor<T>(
     entry: RegistryEntry,
     then: (floor: ReadFloor) => Promise<T>,
   ): Promise<T> {
-    let floor: ReadFloor | Promise<ReadFloor>;
-    try {
-      floor = takeReadFloor(entry);
-    } catch (err) {
-      return Promise.reject(err);
-    }
-    return floor instanceof Promise ? floor.then(then) : then(floor);
+    return startAsync(() => {
+      const floor = takeReadFloor(entry);
+      return floor instanceof Promise ? floor.then(then) : then(floor);
+    });
   }
 
   // Whether a captured `relation` is one the entry's declaration covers — the
@@ -5176,7 +5185,7 @@ export function createResourceRuntime(
       const leave = () => {
         if (flightBegan.get(flightKey) === began) flightBegan.delete(flightKey);
       };
-      const running = run();
+      const running = startAsync(run);
       // Observes only — the flight's callers handle its rejection.
       void running.then(leave, leave);
       return running;

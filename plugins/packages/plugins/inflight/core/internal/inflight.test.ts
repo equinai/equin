@@ -71,6 +71,30 @@ describe("createInflight", () => {
     // Next call retries fresh rather than inheriting the failed promise.
     expect(await inflight.run("k", async () => "fine")).toBe("fine");
   });
+
+  test("a body that throws synchronously rejects its callers, then the next call runs fresh", async () => {
+    const inflight = createInflight("test");
+    let calls = 0;
+    const fn = (): Promise<string> => {
+      if (++calls === 1) throw new Error("boom");
+      return Promise.resolve("fine");
+    };
+
+    const first = inflight.run("k", fn);
+    expect(calls).toBe(1); // started in the caller's frame
+    expect(inflight.size).toBe(1); // stored before it settles
+    const outcomes = await Promise.allSettled([first, inflight.run("k", fn)]);
+    expect(
+      outcomes.map(
+        (o) => o.status === "rejected" && (o.reason as Error).message,
+      ),
+    ).toEqual(["boom", "boom"]);
+    expect(calls).toBe(1); // the joiner shared the failed flight
+    expect(inflight.size).toBe(0);
+
+    expect(await inflight.run("k", fn)).toBe("fine");
+    expect(calls).toBe(2);
+  });
 });
 
 /**
