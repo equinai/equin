@@ -15,9 +15,9 @@
  * The fix is REFUSAL, not adoption: the version is the one stamp that cannot be
  * co-produced (it is minted before the read), so the drain passes its pending's
  * `lastNotifyAt` as `inflight`'s `notBefore` and a flight older than that is
- * superseded rather than joined. Read callers pass no floor, so the read path's
- * coalescing — and the gate-after-dedup replay-storm fix riding on it — is
- * untouched.
+ * superseded rather than joined. A read caller's floor is when the version it
+ * reports last moved, so the read path's coalescing — and the gate-after-dedup
+ * replay-storm fix riding on it — holds wherever no version moved.
  *
  * EVERY test here uses `snapshotControllable`, never `controllable`. That is not
  * style: `controllable` resolves at release time, so a pre-commit and a
@@ -309,9 +309,8 @@ describe("stale-flight refusal — the 2026-08-08 revert", () => {
   });
 
   test("read paths still coalesce: two subscribers of one tuple run the loader once", async () => {
-    // The guard against over-applying the floor. A read frame only REPORTS a
-    // version it observed before its load, so an older joined value can only
-    // report an older version — which the client drops. Passing a floor here
+    // The guard against over-applying the floor: no version moved under the
+    // flight, so its value is the one the version names. Refusing it here
     // would strip the gate-after-dedup coalescing that the boot-snapshot fan-out
     // and the multi-tab sub herd depend on.
     const { h, ctl, supersedes } = staleFlightHarness({ sockets: 3 });
@@ -404,5 +403,205 @@ describe("stale-flight refusal — the L2 persist floor", () => {
     // over-replay); `xmin-post` beside PRE rows is the durable stale boot.
     expect(persistArgs[0]!.value).toEqual(POST);
     expect(persistArgs[0]!.wm).toBe("xmin-post");
+  });
+});
+
+describe("stale-flight refusal — a READ may not pair a moved version with an older value", () => {
+  /** An `invalidate` value over HTTP: a change runs no load of its own, so only
+   *  the next reader can supersede a flight begun before it. */
+  function invalidateHarness() {
+    const ctl = snapshotControllable("old");
+    const supersedes: string[] = [];
+    const h = createHarness({
+      sockets: 2,
+      onStaleFlightSupersede: (key) => supersedes.push(key),
+    });
+    const r = h.runtime.defineExternalResource({
+      key: "i",
+      mode: "invalidate",
+      schema: z.string(),
+      loader: ctl.loader,
+    });
+    const get = async () => {
+      const res = await h.runtime.handleResourceHttp(
+        new Request("http://x/api/resources/i"),
+        { key: "i" },
+      );
+      return (await res.json()) as { value: string; version: number };
+    };
+    return { h, ctl, supersedes, notify: () => r.notify(), get };
+  }
+
+  test("an HTTP read after a change does not join the read begun before it", async () => {
+    const { h, ctl, supersedes, notify, get } = invalidateHarness();
+    await h.subscribe("i", {}, { socket: 0 });
+    const base = h.frames.find((f) => f.kind === "sub-ack")!.version!;
+    ctl.block();
+    const before = get();
+    await tick();
+    ctl.setValue("new");
+    notify();
+    await tick();
+    const after = get();
+    await tick();
+    ctl.release();
+    expect(await before).toMatchObject({ value: "old", version: base });
+    expect(await after).toMatchObject({ value: "new", version: base + 1 });
+    expect(supersedes).toEqual(["i"]);
+  });
+
+  test("a sub after a change does not join the read begun before it", async () => {
+    const { h, ctl, notify, get } = invalidateHarness();
+    await h.subscribe("i", {}, { socket: 0 });
+    ctl.block();
+    const before = get();
+    await tick();
+    ctl.setValue("new");
+    notify();
+    await tick();
+    const sub = h.subscribe("i", {}, { socket: 1 });
+    await tick();
+    ctl.release();
+    await Promise.all([before, sub]);
+    await tick();
+    const ack = h.framesFor(1).find((f) => f.kind === "sub-ack")!;
+    expect(ack.value).toBe("new");
+  });
+
+  test("an HTTP read under a span does not join a read begun before the span opened", async () => {
+    // A change before the span opened was routed to nobody: no later frame
+    // names it, so the value must be read under the span.
+    const { h, ctl, get } = invalidateHarness();
+    ctl.block();
+    const before = get(); // nobody tracks the tuple
+    await tick();
+    ctl.setValue("new");
+    const sub = h.subscribe("i", {}, { socket: 0 });
+    await tick();
+    const after = get();
+    await tick();
+    ctl.release();
+    await Promise.all([before, sub]);
+    expect((await after).value).toBe("new");
+  });
+
+  test("readers after one change share one fresh read", async () => {
+    const { h, ctl, notify, get } = invalidateHarness();
+    await h.subscribe("i", {}, { socket: 0 });
+    ctl.block();
+    const loads = ctl.invocations;
+    const before = get();
+    await tick();
+    notify();
+    await tick();
+    const after = [get(), get(), get()];
+    await tick();
+    expect(ctl.invocations).toBe(loads + 2);
+    ctl.release();
+    await Promise.all([before, ...after]);
+  });
+
+  test("a value changing faster than it loads queues one read, not one per change", async () => {
+    // A read still queued for its slot has read nothing, so it serves a reader
+    // that arrives after a later change: only the key's share of slots runs.
+    const { h, ctl, notify, get } = invalidateHarness();
+    await h.subscribe("i", {}, { socket: 0 });
+    ctl.block();
+    const loads = ctl.invocations;
+    const reads: ReturnType<typeof get>[] = [];
+    for (let i = 0; i < 12; i++) {
+      ctl.setValue(`v${i}`);
+      notify();
+      await tick();
+      reads.push(get());
+      await tick();
+    }
+    ctl.release();
+    const answers = await Promise.all(reads);
+    expect(answers.at(-1)!.value).toBe("v11");
+    // READ_KEY_SHARE (3) running, one queued behind them.
+    expect(ctl.invocations - loads).toBeLessThanOrEqual(4);
+  });
+
+  test("a loader that takes no read slot is bounded the same way", async () => {
+    // A read slot is held only around DB statements and file calls, so a
+    // loader waiting on a child process, a worker or the network gives it
+    // back (and a memory read takes none): the tuple's own bound holds here.
+    let value = 0;
+    let loads = 0;
+    let running = 0;
+    let peak = 0;
+    const parked: (() => void)[] = [];
+    const h = createHarness({ sockets: 1 });
+    const r = h.runtime.defineExternalResource({
+      key: "w",
+      mode: "invalidate",
+      schema: z.number(),
+      readCost: "memory",
+      loader: async () => {
+        const captured = value;
+        loads++;
+        peak = Math.max(peak, ++running);
+        if (captured > 0) await new Promise<void>((res) => parked.push(res));
+        running--;
+        return captured;
+      },
+    });
+    const get = async () =>
+      (await (
+        await h.runtime.handleResourceHttp(
+          new Request("http://x/api/resources/w"),
+          { key: "w" },
+        )
+      ).json()) as { value: number };
+    await h.subscribe("w", {}, { socket: 0 });
+    const before = loads;
+    const reads: ReturnType<typeof get>[] = [];
+    for (let i = 1; i <= 12; i++) {
+      value = i;
+      r.notify();
+      await tick();
+      reads.push(get(), get());
+      await tick();
+    }
+    let settled = false;
+    const all = Promise.all(reads).then((a) => {
+      settled = true;
+      return a;
+    });
+    for (let i = 0; i < 50 && !settled; i++) {
+      for (const release of parked.splice(0)) release();
+      await tick();
+    }
+    expect((await all).at(-1)!.value).toBe(12);
+    expect(peak).toBeLessThanOrEqual(3);
+    expect(loads - before).toBeLessThanOrEqual(4);
+  });
+
+  test("loads cut when their last holder left hold no place, though their loader never settles", async () => {
+    const h = createHarness({ sockets: 1 });
+    let loads = 0;
+    h.runtime.defineExternalResource({
+      key: "c",
+      mode: "invalidate",
+      schema: z.string(),
+      // No read slot: without a lease context a hung loader would hold one.
+      readCost: "memory",
+      loader: () =>
+        ++loads <= 3 ? new Promise<string>(() => {}) : Promise.resolve("ok"),
+    });
+    for (let i = 0; i < 3; i++) {
+      void h.subscribe("c", {}, { socket: 0 });
+      await tick();
+      await h.unsub("c", {}, { socket: 0 });
+      await tick();
+    }
+    void h.subscribe("c", {}, { socket: 0 });
+    for (let i = 0; i < 5; i++) await tick();
+    expect(loads).toBe(4);
+    expect(h.framesFor(0).at(-1)).toMatchObject({
+      kind: "sub-ack",
+      value: "ok",
+    });
   });
 });

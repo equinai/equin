@@ -450,6 +450,12 @@ Same version guard as WS frames; returns the effective cached value. Pinned by
     then `q.error`).
   - Never return an unvouched value, never apply a body over newer applied
     state.
+- **An `invalidate` before the first value is owed** (`owedInvalidate`): its
+  version is not adopted, and its refetch joins a first read still in flight. A
+  first value older than it (an HTTP body or a sub-ack) is shown, then read
+  again once (`markApplied`) — while something observes the query: with no
+  reader left, a read still running clears the mark, and a reopen within the
+  keep-alive shows the older value until the next change.
 - **Two live backends** (the socket on one, reads answered by another — a
   socket outliving its backend's swap). `channel.serverEpoch` is read both
   when the request goes out and when the answer lands (the cases arbitrate

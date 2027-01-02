@@ -402,13 +402,15 @@ Design: [narrowed reads](../../../../../../research/2026-10-24-global-live-narro
   co-produced by the starter, but a push drain mints `version = current + 1`
   before loading — an assertion that "this is the state as of my change". No
   adoption rule makes an older SELECT satisfy it.
-- **Why reads stay floor-less**: a read frame reports a version observed before
-  the load, so a joined older value reports an older version the client drops.
-  This keeps read coalescing (and gate-after-dedup) intact.
-- **Why never derive the floor from `gated`**: it looks like "this is a push"
-  but is not — boot-snapshot fan-out and multi-tab sub herds are gated reads,
-  exactly what single-flighting collapses. Flooring them gives each its own
-  flight and brings the replay storm back, for no correctness gain.
+- **Why a read has its version's floor**: a read frame reports a version
+  observed before it asks, but the version may have moved under a flight already
+  running; joining that one pairs the new version with the value before it. An
+  `invalidate` value has no push load to supersede such a flight, so the reader
+  must refuse it itself.
+- **Why that floor is never the time the reader asked**: boot-snapshot fan-out
+  and multi-tab sub herds are exactly what single-flighting collapses. Refusing
+  flights no version moved under gives each its own flight and brings the replay
+  storm back, for no correctness gain.
 - **Why `lastNotifyAt` is sound**: `pg_notify` arrives only after commit, and
   the stamp is taken after the listener routed the change, so
   `startedAt >= lastNotifyAt` ⇒ the flight's first SELECT began after every

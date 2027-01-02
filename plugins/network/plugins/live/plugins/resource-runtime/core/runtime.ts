@@ -1472,6 +1472,19 @@ interface FlightValue {
   readStartedAt: number;
 }
 
+/** When one flight's body began reading — undefined while it is queued. */
+interface FlightBegan {
+  at: number | undefined;
+}
+
+/** One reader flight's place among its tuple's (`readerPlace`). */
+interface ReaderPlace {
+  /** Resolves when the place is granted; undefined when it was free at once. */
+  ready: Promise<void> | undefined;
+  /** Give the place up, to the next flight waiting. Idempotent. */
+  release: () => void;
+}
+
 /**
  * The xids owed to one tuple a change SKIPPED — a point empty-intersection, or a
  * routed tuple none of whose routes saw a relevant row. Kept apart from
@@ -1787,6 +1800,13 @@ interface RegistryEntry {
    * new spans by design.
    */
   versions: Map<string, number>;
+  /**
+   * `performance.now()` when `versions` last moved for each tracked tuple (a
+   * mint; lifecycle of `versions`): a read that began before it may miss the
+   * change that version names, so no reader reporting the version joins it
+   * (`readerFloor`).
+   */
+  versionMovedAt: Map<string, number>;
   /** Coalesced pending notifies per params-tuple. */
   pendingNotifies: Map<string, PendingNotify>;
   /** Leading-edge throttle (ms) for this entry's flushes. 0/undefined = immediate. */
@@ -2402,8 +2422,9 @@ export interface ResourceRuntimeOptions {
   onSubShortCircuit?: (key: string) => void;
   /**
    * Fired once per stale-flight supersession — a push drain refused to join an
-   * in-flight read that had STARTED before the notify it is draining, and began
-   * its own flight instead (see `getResourceValue`'s `notBefore`). A non-zero
+   * in-flight read that had STARTED before the notify it is draining, or a
+   * reader one that began before the version it reports, and began its own
+   * flight instead (see `getResourceValue`'s `notBefore`). A non-zero
    * rate means the pre-commit join is still reachable under load and is now
    * being refused rather than shipped under a fresh version. The runtime also
    * keeps its own per-key counter, surfaced in the `_debug` payload next to
@@ -3509,7 +3530,10 @@ export function createResourceRuntime(
   // subscribed, a drain that outlived its span) is reported, never kept.
   function mintVersion(entry: RegistryEntry, pk: string): number {
     const version = ++versionClock;
-    if (entry.tracked.has(pk)) entry.versions.set(pk, version);
+    if (entry.tracked.has(pk)) {
+      entry.versions.set(pk, version);
+      entry.versionMovedAt.set(pk, performance.now());
+    }
     return version;
   }
 
@@ -3581,7 +3605,8 @@ export function createResourceRuntime(
     opts.onSubShortCircuit?.(key);
   }
   // Per-key count of stale-flight supersessions (a drain refused to join a read
-  // flight that started before the notify it is draining, and started its own).
+  // flight that started before the notify it is draining, or a reader one that
+  // began before the version it reports, and started its own).
   // Monotonic; surfaced in the `_debug` payload beside `subShortCircuits`. This
   // is how we learn whether the pre-commit join the 2026-08-08 incident rode on
   // still happens in production — and is now refused rather than shipped.
@@ -3604,6 +3629,16 @@ export function createResourceRuntime(
   // Per flight (`flightKeyOf`): the gated loads running now that the runtime
   // may cut (`cuttableLoad`), and per key how many it cut (`_debug.cutLoads`).
   const runningLoads = new Map<string, Set<RunningLoad>>();
+  // Per flight (`flightKeyOf`): when the flight holding the key began reading
+  // (`FlightValue.readStartedAt`), undefined while it is still queued. Read by
+  // `readerFloor`; dropped as the flight settles.
+  const flightBegan = new Map<string, FlightBegan>();
+  // Per flight key: the places its reader flights hold, superseded flights
+  // included, and the flights waiting for one in arrival order (`readerPlace`).
+  const readerPlaces = new Map<
+    string,
+    { held: number; waiting: (() => void)[] }
+  >();
   const cutLoads = new Map<string, number>();
   // How many times a socket's buffer filled and the runtime held frames for
   // its drain (`deliver`), this boot.
@@ -4962,11 +4997,12 @@ export function createResourceRuntime(
   // defence cannot be adoption, it has to be REFUSAL. `notBefore` is the caller's
   // freshness floor (the drain passes `pendingEntry.lastNotifyAt`): a flight that
   // STARTED before it is superseded rather than joined, and this call starts its
-  // own. Passing nothing keeps the plain deduplicator, which is what every READ
-  // caller wants — a read frame only ever *reports* a version it observed before
-  // the load, so a joined older value can only report an older version, which the
-  // client already drops. Never key this off `gated`: the boot-snapshot fan-out
-  // and the multi-tab sub herd are read callers that MUST keep coalescing.
+  // own. A READ caller reports the tuple's version, observed before it asks: the
+  // version may have moved since the running flight began reading, and then the
+  // flight's value misses the change the version names. So it has a floor too,
+  // the version's own (`readerFloor`), which refuses a flight only when the
+  // version moved under it: the boot-snapshot fan-out and the multi-tab sub herd
+  // keep coalescing. A caller that reports no version passes none.
   // Without it, the 2026-08-08 incident: a drain joined a flight whose SELECT
   // predated the very commit that triggered it, and broadcast the pre-commit
   // rows at the fresh version. The client's only guard is numeric, so it applied
@@ -4980,6 +5016,74 @@ export function createResourceRuntime(
   // caller observed itself is not enough: a subscriber that joins a flight
   // started before a push observes the pushed version and would re-seed the
   // snapshot from the older read.
+  //
+  // The floor a READER joins under: when the tuple's version last moved, if the
+  // running flight began reading before that — else none. A flight still queued
+  // has read nothing, so it is always joined: a value changing faster than it
+  // loads runs `READ_KEY_SHARE` reads plus one waiting (`readerPlace`), never
+  // one read per change. An untracked tuple reports the clock, which names no change of
+  // it: no floor.
+  //
+  // A SUB may still join a flight begun before its tuple's span opened: a page's
+  // HTTP prime and its sub ask at once, and refusing would load every cold page
+  // twice. Its sub-ack can then miss a change that landed inside that flight,
+  // before the span (nobody was tracking the tuple to route it to).
+  function readerFloor(
+    entry: RegistryEntry,
+    pk: string,
+    reader: GatedReader,
+  ): number | undefined {
+    const movedAt = entry.versionMovedAt.get(pk);
+    if (movedAt === undefined) return undefined;
+    if (reader === "sub" && entry.versions.get(pk) === entry.spans.get(pk))
+      return undefined;
+    const began = flightBegan.get(flightKeyOf(entry.key, pk))?.at;
+    return began !== undefined && began < movedAt ? movedAt : undefined;
+  }
+
+  // A place among the tuple's `READ_KEY_SHARE` reader flights running at once,
+  // held until the flight settles or is given up (detached, cut: a cut loader
+  // may ignore its abort and never settle). Free at once, it adds no hop. The
+  // admission gate does not bound this: a slot is held only around DB statements
+  // and file calls, so a loader waiting on a child process or the network gives
+  // it back, and a memory read takes none. A flight waiting here has not begun,
+  // so every reader arriving meanwhile joins it. A place passes straight to the
+  // next waiter, so one release never admits two.
+  function readerPlace(flightKey: string): ReaderPlace {
+    const places = readerPlaces.get(flightKey) ?? { held: 0, waiting: [] };
+    readerPlaces.set(flightKey, places);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const next = places.waiting.shift();
+      if (next !== undefined) next();
+      else if (--places.held === 0) readerPlaces.delete(flightKey);
+    };
+    if (places.held < READ_KEY_SHARE) {
+      places.held++;
+      return { ready: undefined, release };
+    }
+    const since = performance.now();
+    const endWait = opts.readGateWait?.onQueued();
+    const leaveQueue = answerLedger.enter("queued", flightKey, {
+      since: Date.now(),
+      probe: false,
+    });
+    const granted = new Promise<void>((resolve) => {
+      places.waiting.push(() => {
+        endWait?.();
+        leaveQueue();
+        resolve();
+      });
+    });
+    // Charged in the waiting flight's own context, like a gate wait.
+    const ready = granted.then(() =>
+      opts.readGateWait?.onWait(performance.now() - since),
+    );
+    return { ready, release };
+  }
+
   async function getResourceValue(
     entry: RegistryEntry,
     params: ResourceParams,
@@ -5021,6 +5125,7 @@ export function createResourceRuntime(
     // before the loader's first read; a gated read takes it before it queues
     // for its slot, `takeReadFloor`), then the loader. Runs only in the
     // STARTER's frame; joiners coalesce onto the resolved object.
+    const began: FlightBegan = { at: undefined };
     const load = async (
       { watermark }: ReadFloor,
       signal?: AbortSignal,
@@ -5028,6 +5133,7 @@ export function createResourceRuntime(
       // As the body starts (after its slot, for a gated read): a lower bound
       // on the loader's first read.
       const readStartedAt = performance.now();
+      began.at = readStartedAt;
       // `ackTx: seedAckTx` — the STARTER's seed; joiners adopt it wholesale
       // (like the etag/watermark), so a stamped ackTx always describes the
       // flight that produced the value it rides with.
@@ -5062,10 +5168,30 @@ export function createResourceRuntime(
       );
     }
     const batch = gated ? pointBatchOf(entry) : undefined;
+    const floor = gated ? readerFloor(entry, pk, gated) : notBefore;
+    // The starter's: this flight now holds the key, until it settles or a
+    // later flight takes the key over.
+    const holdKey = (run: () => Promise<FlightValue>) => {
+      flightBegan.set(flightKey, began);
+      const leave = () => {
+        if (flightBegan.get(flightKey) === began) flightBegan.delete(flightKey);
+      };
+      const running = run();
+      // Observes only — the flight's callers handle its rejection.
+      void running.then(leave, leave);
+      return running;
+    };
     const flight = inflight.run(
       flightKey,
       gated
-        ? (inFlight) => {
+        ? (own) => {
+            const place = readerPlace(flightKey);
+            const inFlight = {
+              detach: () => {
+                own.detach();
+                place.release();
+              },
+            };
             const wanted = () => {
               if (readWanted(entry, pk)) return true;
               // Giving up: no caller arriving from now on may join and
@@ -5073,29 +5199,36 @@ export function createResourceRuntime(
               inFlight.detach();
               return false;
             };
-            return batch !== undefined
-              ? readPointBatched(entry, batch, {
-                  params,
-                  pk,
-                  wanted,
-                  seedEtag,
-                  seedAckTx,
-                })
-              : withReadFloor(entry, (floor) =>
-                  admitRead(entry, { params, pk, probe: false }, wanted, () =>
-                    cuttableLoad(flightKey, entry, pk, inFlight, (signal) =>
-                      load(floor, signal),
+            const read = () =>
+              batch !== undefined
+                ? readPointBatched(entry, batch, {
+                    params,
+                    pk,
+                    wanted,
+                    began,
+                    seedEtag,
+                    seedAckTx,
+                  })
+                : withReadFloor(entry, (taken) =>
+                    admitRead(entry, { params, pk, probe: false }, wanted, () =>
+                      cuttableLoad(flightKey, entry, pk, inFlight, (signal) =>
+                        load(taken, signal),
+                      ),
                     ),
-                  ),
-                );
+                  );
+            const running = holdKey(() =>
+              place.ready === undefined ? read() : place.ready.then(read),
+            );
+            // Observes only, as above.
+            void running.then(place.release, place.release);
+            return running;
           }
-        : () => withReadFloor(entry, (floor) => load(floor)),
+        : () => holdKey(() => withReadFloor(entry, (read) => load(read))),
       {
         onJoin: opts.onCoalesceJoin,
-        // Undefined for every read caller ⇒ join any live flight, exactly as
-        // before. Set only by the FULL drains, which cannot serve a value older
-        // than the notify they are minting a version for.
-        notBefore,
+        // A FULL drain's: the notify it mints a version for. A reader's: the
+        // version it reports (`readerFloor`). Undefined ⇒ join any live flight.
+        notBefore: floor,
         onSupersede: () => recordStaleFlightSupersede(entry.key),
       },
     );
@@ -5226,6 +5359,8 @@ export function createResourceRuntime(
     ids: readonly string[];
     /** Asked once, when the slot comes (`readWanted`, detaching on false). */
     wanted: () => boolean;
+    /** The member's flight: stamped as the batch's read begins. */
+    began: FlightBegan;
     seedEtag: string | undefined;
     seedAckTx: readonly string[] | undefined;
     resolve: (value: FlightValue) => void;
@@ -5372,6 +5507,7 @@ export function createResourceRuntime(
   ): Promise<void> {
     pointBatchStatsOf(entry.key).runs++;
     const readStartedAt = performance.now();
+    for (const m of members) m.began.at = readStartedAt;
     const first = members[0]!;
     const sink: { raw: unknown; heldFollows?: boolean } = { raw: undefined };
     if (members.length === 1) {
@@ -7040,6 +7176,7 @@ export function createResourceRuntime(
       preload: def.preload,
       snapshots: mode === "keyed" ? new Map() : undefined,
       versions: new Map(),
+      versionMovedAt: new Map(),
       pendingNotifies: new Map(),
       debounceMs: def.debounceMs,
       subCounts: new Map(),
@@ -8833,15 +8970,15 @@ export function createResourceRuntime(
           ackTx: flightAckTx,
           readStartedAt,
         } = await pushOrigin(meter, entry.key, () =>
-              getResourceValue(
-                entry,
-                params,
-                undefined,
-                undefined,
-                undefined,
-                seedAckTx,
-                pendingEntry.lastNotifyAt,
-              ),
+          getResourceValue(
+            entry,
+            params,
+            undefined,
+            undefined,
+            undefined,
+            seedAckTx,
+            pendingEntry.lastNotifyAt,
+          ),
         ));
         valueComputed = true;
       } catch (err) {
@@ -9016,7 +9153,7 @@ export function createResourceRuntime(
       try {
         const ctx = { affectedIds: [...requestedIds] };
         const { value: v } = await pushOrigin(meter, entry.key, () =>
-              getResourceValue(entry, params, ctx),
+          getResourceValue(entry, params, ctx),
         );
         if (!Array.isArray(v)) {
           throw new Error(
@@ -9132,7 +9269,7 @@ export function createResourceRuntime(
       if (entered || orderMoved || (exited && full)) {
         try {
           orderedIds = await pushOrigin(meter, entry.key, () =>
-                runWindowIds(entry, membership, params),
+            runWindowIds(entry, membership, params),
           );
         } catch (err) {
           if (evictOnContractError(entry, params, err)) return;
@@ -9152,7 +9289,7 @@ export function createResourceRuntime(
           try {
             const ctx = { affectedIds: missing };
             const { value: v } = await pushOrigin(meter, entry.key, () =>
-                  getResourceValue(entry, params, ctx),
+              getResourceValue(entry, params, ctx),
             );
             if (!Array.isArray(v)) {
               throw new Error(
@@ -9191,7 +9328,7 @@ export function createResourceRuntime(
       if (entered || orderMoved) {
         try {
           orderedIds = await pushOrigin(meter, entry.key, () =>
-                runWindowIds(entry, membership, params),
+            runWindowIds(entry, membership, params),
           );
         } catch (err) {
           if (evictOnContractError(entry, params, err)) return;
@@ -9697,15 +9834,15 @@ export function createResourceRuntime(
             ackTx: flightAckTx,
             readStartedAt,
           } = await pushOrigin(meter, entry.key, () =>
-                getResourceValue(
-                  entry,
-                  params,
-                  undefined,
-                  undefined,
-                  undefined,
-                  seedAckTx,
-                  pendingEntry.lastNotifyAt,
-                ),
+            getResourceValue(
+              entry,
+              params,
+              undefined,
+              undefined,
+              undefined,
+              seedAckTx,
+              pendingEntry.lastNotifyAt,
+            ),
           ));
           valueComputed = true;
         } catch (err) {
@@ -11683,6 +11820,7 @@ export function createResourceRuntime(
       // The version dies with its span: the clock never hands it out again,
       // so a tab still holding it can match no later span (`versionClock`).
       entry.versions.delete(pk);
+      entry.versionMovedAt.delete(pk);
       entry.held.delete(pk);
       entry.routing?.uses.delete(pk);
       entry.routing?.loaded.delete(pk);
@@ -11908,9 +12046,9 @@ export function createResourceRuntime(
     // newer than the value beside it: read after the load, a body could pair a
     // value the flight SELECTed at T0 with a version that pushes bumped since,
     // and the client's same-boot guard is strict `<` — an equal-or-greater
-    // version is applied, pinning the stale value. Read before, a joined older
-    // value can only ever report an older version, which the client drops and
-    // RQ's `retry: 1` refetches. The version is unbumped either way (serving a
+    // version is applied, pinning the stale value. Read before is half of it:
+    // the version may also have moved under a flight already running, so this
+    // read joins only one that began since (`readerFloor`). The version is unbumped either way (serving a
     // read is not a state change; only `flushNotifies` advances it).
     const pk = paramsKey(resourceParams);
     const version = versionOf(entry, pk);

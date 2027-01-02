@@ -682,6 +682,14 @@ interface ActiveSub {
    */
   httpBody?: { epoch: string; version: number };
   /**
+   * An `invalidate` that landed with nothing applied yet: its version, not
+   * adopted (no value here is at it). React Query joins the first read still
+   * in flight instead of superseding it, so the re-read stays owed until a
+   * first value lands, and is asked then if that value is older
+   * (`markApplied`).
+   */
+  owedInvalidate?: number;
+  /**
    * A PATCHED read's base (`ResourceDescriptor.patches`): the value exactly as
    * the server sent it — before the schema parse — of the last `sub-ack`,
    * `update` or `patch` applied, at `version`. A `patch` frame applies to it
@@ -3858,8 +3866,9 @@ export class NotificationsClient {
     // answered at the version before, too: the read then waited out React
     // Query's 1 s retry (`code.resolve-file`: 1.02 s on every slow open,
     // report-1795440515-xzx052). Re-read without adopting it: the sub-ack
-    // applies against the untouched baseline, and the refetch answers at
-    // least the invalidated version. Still a live frame: the missed-update
+    // applies against the untouched baseline. The refetch joins a first read
+    // already in flight; if the first value to land (its body, or the sub-ack)
+    // is older than this version, it is read again then (`owedInvalidate`). Still a live frame: the missed-update
     // probe must not read the version it did not adopt as a frame missed.
     if (
       msg.kind === "invalidate" &&
@@ -3869,6 +3878,7 @@ export class NotificationsClient {
         `invalidate key=${msg.key} params=${pk} version=${msg.version} no-applied-value → refetch, version not adopted`,
       );
       entry.liveFrameSeq++;
+      entry.owedInvalidate = msg.version;
       this.applyInvalidate(msg.key, msg.params);
       return;
     }
@@ -4186,7 +4196,8 @@ export class NotificationsClient {
   /** Stamp the apply time, fire debug listeners, and emit the verbose-gated apply
    *  trace. Covers WS applies (applyUpdate/applyDelta) and the HTTP apply
    *  (fetchOverHttp), so it is the single place the consecutive stale-drop counter
-   *  is reset on a successful apply. */
+   *  is reset on a successful apply, and where an owed invalidate is settled.
+   *  Called after the value is written and `entry.version` names it. */
   private markApplied(entry: ActiveSub, key: string): void {
     entry.lastAppliedAt = Date.now();
     // The value answered the read: whatever it waited on is over.
@@ -4203,6 +4214,14 @@ export class NotificationsClient {
       );
     }
     this.emitDebug();
+    // The first value, read before an invalidate that landed ahead of it: it is
+    // shown, and read again now that the query holds data (so React Query
+    // supersedes a read in flight rather than joins it). Settled once, whatever
+    // the next answer: a server answering older is not asked in a loop.
+    const owed = entry.owedInvalidate;
+    entry.owedInvalidate = undefined;
+    if (owed !== undefined && entry.version < owed)
+      this.applyInvalidate(key, entry.params);
   }
 
   // Merge a row-keyed delta into the cached array. Unchanged rows keep their

@@ -1356,7 +1356,10 @@ describe("NotificationsClient — HTTP fetch path", () => {
 
     /** A mounted on-demand read (the app's `retry: 1`) whose HTTP answers the
      *  test releases one by one, over an open socket. */
-    async function mountRead(read: typeof bytesRead): Promise<{
+    async function mountRead<T>(read: {
+      schema: z.ZodType<T>;
+      bytes?: true;
+    }): Promise<{
       socket: FakeWebSocket;
       asked: Array<(r: Response) => void>;
       state: () => { status: string; data: unknown };
@@ -1439,6 +1442,98 @@ describe("NotificationsClient — HTTP fetch path", () => {
       asked[0]!(bytesResponse([1], 5));
       await flush();
       expect(state()).toEqual({ status: "success", data: [1] });
+      expect(asked.length).toBe(1);
+    });
+
+    test("an invalidate landing during the first read is not lost: the value is shown, then read again", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(5));
+      await flush();
+      socket.serverSend({
+        kind: "invalidate",
+        key: "o",
+        params: {},
+        version: 6,
+      });
+      await flush();
+      expect(asked.length).toBe(1); // joined: the query holds nothing yet
+      asked[0]!(bytesResponse([1], 5));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [1] });
+      expect(asked.length).toBe(2);
+      // A server still answering older is not asked in a loop.
+      asked[1]!(bytesResponse([1], 5));
+      await flush();
+      expect(asked.length).toBe(2);
+    });
+
+    test("an invalidate landing before any ack named the server's boot is not lost either", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend({
+        kind: "invalidate",
+        key: "o",
+        params: {},
+        version: 12,
+      });
+      await flush();
+      asked[0]!(bytesResponse([1], 11));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [1] });
+      expect(asked.length).toBe(2);
+      asked[1]!(bytesResponse([2], 12));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [2] });
+    });
+
+    test("an invalidate ahead of a value-carrying sub-ack older than it is re-read", async () => {
+      // The sub joined the mount read's flight, begun before the change: both
+      // answer the old value, and the body (older than the ack) is dropped.
+      const textRead = { schema: z.string() };
+      const { socket, asked, state } = await mountRead(textRead);
+      const jsonBody = (value: string, version: number) =>
+        new Response(JSON.stringify({ value, version, epoch: "b1" }), {
+          headers: { "content-type": "application/json" },
+        });
+      socket.serverSend({
+        kind: "invalidate",
+        key: "o",
+        params: {},
+        version: 12,
+      });
+      await flush();
+      socket.serverSend({
+        kind: "sub-ack",
+        key: "o",
+        params: {},
+        value: "old",
+        version: 11,
+        epoch: "b1",
+      });
+      await flush();
+      expect(state().data).toBe("old");
+      asked[0]!(jsonBody("old", 10));
+      await flush();
+      expect(asked.length).toBe(2);
+      asked[1]!(jsonBody("new", 12));
+      await flush();
+      expect(state().data).toBe("new");
+      expect(asked.length).toBe(2);
+    });
+
+    test("a first read answered at the invalidated version is kept: no second read", async () => {
+      const { socket, asked, state } = await mountRead(bytesRead);
+      socket.serverSend(bytesAck(5));
+      await flush();
+      socket.serverSend({
+        kind: "invalidate",
+        key: "o",
+        params: {},
+        version: 6,
+      });
+      await flush();
+      asked[0]!(bytesResponse([2], 6));
+      await flush();
+      expect(state()).toEqual({ status: "success", data: [2] });
       expect(asked.length).toBe(1);
     });
 

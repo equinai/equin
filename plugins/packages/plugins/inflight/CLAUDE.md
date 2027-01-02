@@ -72,9 +72,10 @@ CPU-heavy work:
   collapses concurrent identical GETs onto one handler invocation;
 - `getEditedFiles(worktreePath)` so the edited-files loader and the
   plugin-changes endpoint share one git-status batch per worktree;
-- the live-state resource runtime, whose read path coalesces freely while its push
-  drains pass `notBefore` — the correctness-bearing consumer, since a drain mints a
-  version and may not back it with a pre-commit read
+- the live-state resource runtime — the correctness-bearing consumer: a push drain
+  mints a version, and a read reports one, and neither may back it with a read
+  begun before the change it names, so both pass `notBefore` (a read only when
+  the version moved under the running flight)
   (`plugins/network/plugins/live/plugins/resource-runtime/CLAUDE.md`).
 
 See `research/2026-06-15-global-live-state-cascade-contention.md` (Change 5) and

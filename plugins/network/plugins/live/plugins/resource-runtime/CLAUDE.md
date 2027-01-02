@@ -684,15 +684,25 @@ both encoders.
 All but the version are co-produced by the starter. A push drain mints
 `version = current + 1` before loading, so it must REFUSE older flights:
 
-- **Read** frames (`sub-ack`, HTTP) observe the version BEFORE the load and pass no
-  floor. A joined older value then reports an older version, which the client
-  drops.
+- **Read** frames (`sub-ack`, HTTP) observe the version BEFORE the load, and join
+  a running flight only if it began reading since that version was minted
+  (`readerFloor`; `versionMovedAt`, `flightBegan`). Without it a reader arriving
+  after a change paired the new version with the value read before it, and an
+  `invalidate` value (whose change runs no load of its own) kept it.
+  - A flight still QUEUED has read nothing: always joined. At most
+    `READ_KEY_SHARE` reader flights of one tuple run at once and the next waits
+    (`readerPlace`; a cut load gives its place up), whatever the loader waits on, so a value changing faster
+    than it loads costs that many running reads plus one waiting.
+  - A SUB still joins a flight begun before its span opened (a cold page's HTTP
+    prime and sub would otherwise load twice): a change inside that flight and
+    before the span is missed until the next one.
 - **Push**: the two FULL drain sites (`drainMembershipFull`, the non-keyed FULL
   drain in `drainPendings`) pass `notBefore: pendingEntry.lastNotifyAt`; an earlier
   flight is superseded (`_debug.staleFlightSupersedes`).
-- **Never derive the floor from `gated`**: boot-snapshot fan-out and multi-tab
-  herds are gated READS, and flooring them reinstates the replay storm.
-  `loadResourceByKey` / `measureSubscribeCycle` stay floor-less.
+- **A reader's floor is its version's, never the time it asked**: boot-snapshot
+  fan-out and multi-tab herds are gated READS, and refusing flights no version
+  moved under reinstates the replay storm. `loadResourceByKey` /
+  `measureSubscribeCycle` report no version and stay floor-less.
 - `lastNotifyAt` is the MOST RECENT notify (not `enqueuedAt`), refreshed before
   `mergePending`'s FULL-absorb / degrade early returns. Assumes autocommit loaders.
 
