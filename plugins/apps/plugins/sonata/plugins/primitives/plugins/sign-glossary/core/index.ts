@@ -1,5 +1,6 @@
 export {
   accidentalSign,
+  DYNAMIC_SIGNS,
   dynamicSign,
   isAlter,
   keySignatureSign,

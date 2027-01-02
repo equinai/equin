@@ -6,6 +6,7 @@ import {
 } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
 import {
   accidentalSign,
+  DYNAMIC_SIGNS,
   dynamicSign,
   keySignatureSign,
   sign,
@@ -126,36 +127,13 @@ const ORNAMENTS: Readonly<Record<string, Explanation & { kind: "sign" }>> = {
   E56D: SIGNS.mordent,
 };
 
-/** SMuFL's dynamics, each sign to its letters. */
-const DYNAMIC_LETTERS: Readonly<Record<string, string>> = {
-  E520: "p",
-  E521: "m",
-  E522: "f",
-  E523: "r",
-  E524: "s",
-  E525: "z",
-  E527: "pppppp",
-  E528: "ppppp",
-  E529: "pppp",
-  E52A: "ppp",
-  E52B: "pp",
-  E52C: "mp",
-  E52D: "mf",
-  E52F: "ff",
-  E530: "fff",
-  E531: "ffff",
-  E532: "fffff",
-  E533: "ffffff",
-  E534: "fp",
-  E535: "fz",
-  E536: "sf",
-  E537: "sfp",
-  E538: "sfpp",
-  E539: "sfz",
-  E53B: "sffz",
-  E53C: "rf",
-  E53D: "rfz",
-};
+/** SMuFL's dynamics, the code of each sign to its letters. */
+const DYNAMIC_LETTERS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(DYNAMIC_SIGNS).map(([letters, char]) => [
+    char!.codePointAt(0)!.toString(16).toUpperCase(),
+    letters,
+  ]),
+);
 
 /** A rest is one voice's: the staff may hold another, which plays on. */
 const OTHERS = "Notes printed above or below it still play.";
@@ -230,10 +208,7 @@ export function explain(
       return ornament(glyphs);
     case "arpeggio":
       return glyphs.some((g) => g === "EAAA" || g === "EAAE")
-        ? sign([
-            "Rolled chord, downwards",
-            "Play the notes of the chord quickly one after the other, from the highest down, and hold them.",
-          ])
+        ? SIGNS.rolledDown
         : SIGNS.rolled;
     case "brace":
       // A curved one: a bracket has glyphs at its ends, a plain line is straight.

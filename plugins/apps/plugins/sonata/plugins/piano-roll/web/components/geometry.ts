@@ -182,6 +182,11 @@ export function buildNoteVisuals(input: {
    * React graph — keeping `buildNoteVisuals` pure + unit-testable.
    */
   accidentalColor: (base: string) => string;
+  /**
+   * A note's base colour, for its track's: a second voice has its own. Left out,
+   * every note wears its track's.
+   */
+  noteColor?: (note: Note, trackColor: string) => string;
   /** Key-signature-aware speller for notes left unspelled by the source. */
   speller: KeySpeller;
   /** Playback tempo multiplier (1 = authored) — cancels the score's fold. */
@@ -193,6 +198,7 @@ export function buildNoteVisuals(input: {
     hiddenIds,
     colorMap,
     accidentalColor,
+    noteColor = (_, trackColor) => trackColor,
     speller,
     tempoScale,
   } = input;
@@ -208,7 +214,7 @@ export function buildNoteVisuals(input: {
     // bar pinned at x=0) drew one anyway, indistinguishable from a real note.
     if (!col) continue;
     const s = n.spelling ?? speller.spell(n.pitch);
-    const base = colorMap.get(n.track) ?? "var(--primary)";
+    const base = noteColor(n, colorMap.get(n.track) ?? "var(--primary)");
     const accidental = isAccidental(n.pitch);
     visuals.push({
       noteId: n.id,

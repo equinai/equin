@@ -1,9 +1,13 @@
 import type { ComponentType, ReactNode } from "react";
-import type { Score } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import type {
+  AxisScore,
+  Note,
+  Score,
+} from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { defineRenderSlot } from "@plugins/primitives/plugins/slot-render/web";
 import type { RollSign, RollSpace } from "./roll-sign";
 
-/** The look's ink and ground, for what stands in the roll's corner. */
+/** The look's ink and ground, for what stands on the roll. */
 export type RollCornerProps = Pick<RollSpace, "ink" | "ground">;
 
 /** What a mark is for: its heading in the Piano roll display section. */
@@ -32,11 +36,23 @@ export interface RollMarkContribution {
 
   /**
    * Its signs in a score: the axis the roll draws, loop copies included, without
-   * the hidden tracks. Pure; asked once per score, not as it plays.
+   * the hidden tracks' notes (its annotations are all there: a dynamic between the
+   * staves is for both hands). Pure; asked once per score, not as it plays. `axis` is
+   * the same with every track, for what has to know where a loop was cut.
    */
-  signs?: (score: Score) => readonly RollSign[];
+  signs?: (
+    score: Score,
+    axis: Pick<AxisScore, "score" | "timeline">,
+  ) => readonly RollSign[];
+  /** The notes it draws in the second colour of their track, as on the keyboard. */
+  secondColor?: (note: Note) => boolean;
   /** What it keeps standing in the roll's corner. Its signs are `StandingSign`s. */
   corner?: ComponentType<RollCornerProps>;
+  /**
+   * What it keeps standing at the foot of the loudness column, beside the
+   * keyboard, on a lane wide enough to have one. A `StandingSign` too.
+   */
+  foot?: ComponentType<RollCornerProps>;
   /** Pointing at a sign says its name and what to do. */
   explains?: true;
 }

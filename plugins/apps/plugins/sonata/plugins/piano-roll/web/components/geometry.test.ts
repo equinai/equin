@@ -247,3 +247,17 @@ test("colorExpr carries the track color, with var(--primary) as the uniform fall
   expect(visuals[0]!.colorExpr).toBe("var(--categorical-3)");
   expect(visuals[1]!.colorExpr).toBe("var(--primary)");
 });
+
+test("a note may wear another colour than its track's, black keys its darker shade", () => {
+  const score = makeScore([note(60, 0, 1), note(61, 0, 1), note(62, 0, 1)]);
+  const visuals = build(score, 1, {
+    accidentalColor: (base) => `dark ${base}`,
+    noteColor: (n, track) => (n.pitch < 62 ? "second" : track),
+  });
+  expect(visuals.map((v) => [v.colorExpr, v.fillExpr])).toEqual([
+    ["second", "second"],
+    ["second", "dark second"],
+    [visuals[2]!.colorExpr, visuals[2]!.colorExpr],
+  ]);
+  expect(visuals[2]!.colorExpr).not.toBe("second");
+});

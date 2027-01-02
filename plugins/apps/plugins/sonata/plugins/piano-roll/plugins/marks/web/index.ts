@@ -14,10 +14,14 @@ import { SonataRoll } from "./slots";
 import { useRollMarkOptions } from "./use-roll-marks";
 
 export { RollCorner } from "./components/roll-corner";
+export { RollColumn, RollFoot } from "./components/roll-column";
 export { RollMarks, StandingSign } from "./components/roll-marks";
 export { SignExplainer } from "./components/sign-explainer";
 export { RollSignLayer } from "./components/sign-layer";
+export { groupBy } from "./internal/group-by";
+export { rimmedInk } from "./internal/ink";
 export { PIANO_ROLL_DISPLAY } from "./display-id";
+export { useSecondColor } from "./use-second-color";
 export type { LaidSign, RollSign, RollSpace } from "./roll-sign";
 export {
   SonataRoll,
@@ -28,7 +32,7 @@ export {
 
 export default {
   description:
-    "The marks of the sheet on the piano roll: the SonataRoll.Mark slot, whose contributions each give a switch in the Piano roll display section and signs laid behind or over the falling notes, or standing in the roll's corner. Owns that section and its stored switches, the layers the roll mounts (RollMarks, RollSignLayer), which draw only what is near the screen, and the hover that names a sign and says what to do.",
+    "The marks of the sheet on the piano roll: the SonataRoll.Mark slot, whose contributions each give a switch in the Piano roll display section and signs laid behind or over the falling notes, or standing in the roll's corner or at the foot of its loudness column. Owns that section and its stored switches, the layers the roll mounts (RollMarks, RollSignLayer), which draw only what is near the screen, and the hover that names a sign and says what to do.",
   contributions: [
     ConfigV2.WebRegister({ descriptor: rollMarksConfig }),
     DynamicFlags.Options({

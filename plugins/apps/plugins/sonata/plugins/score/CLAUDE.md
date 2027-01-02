@@ -17,8 +17,11 @@ accent such as *sf* has no length), `hairpin`, `direction` (words, no length).
 Display only.
 
 `slurSpans(axis)` pairs the slur ends. It takes an `AxisScore`, not a `Score`:
-only the axis knows where an unrolled loop cut a slur. Add it to the barrel with
-its first reader.
+only the axis knows where an unrolled loop cut a slur. Give it every track, and
+leave the hidden ones out of its result.
+
+In a performance (`strikeScore`) the signs are on a note's first strike (a fermata on its longest), as
+they are printed once; `secondVoice` is on all.
 
 ## The A–B loop cycle and the unrolled axis
 
@@ -60,8 +63,8 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
 ## Plugin reference
 
 - Cross-plugin:
-  - Imported by: 45 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×45
+  - Imported by: 46 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×46
 - Core:
   - Exports (types):
     - `ActiveNoteIndex`
@@ -113,6 +116,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `ScoreRecording`
     - `SectionAnnotation`
     - `SectionData`
+    - `SlurSpan`
     - `SourceNotation`
     - `Strike`
     - `Swing`
@@ -169,6 +173,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `scoreStartBeat`
     - `signatureAlter`
     - `signatureSteps`
+    - `slurSpans`
     - `songAxis`
     - `songKey`
     - `songNotation`

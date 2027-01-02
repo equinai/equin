@@ -17,6 +17,9 @@ import {
  * Synthesia's natural/sharp distinction — via {@link accidentalColor}; the
  * white-key shade is the track's "base" colour. Under one that does not, every
  * note of a track is the same colour.
+ *
+ * A second melody in the same hand has a colour of its own, next to its track's
+ * ({@link TrackColorLook.secondVoice}), with a darker partner of its own too.
  */
 export interface TrackColorLook {
   /** The look's palette: the defaults by index, and the swatch picker's choices. */
@@ -25,6 +28,11 @@ export interface TrackColorLook {
   defaultColor: (index: number) => string;
   /** The colour a note on a black key wears, for a track's base colour. */
   accidental: (base: string) => string;
+  /**
+   * The base colour of a second voice, for its track's. Its black keys wear
+   * `accidental` of it, as the track's do.
+   */
+  secondVoice: (base: string) => string;
 }
 
 const sameColor = (base: string) => base;
@@ -38,26 +46,56 @@ export function useTrackColorLook(): TrackColorLook {
     palette,
     defaultColor: (index) => palette[index % palette.length]!,
     accidental: style.notes.accidentalShade ? accidentalColor : sameColor,
+    secondVoice: secondVoiceColor,
   };
 }
 
 /**
- * Exact black-key partners for the colors Synthesia ships (sampled from its
- * render). Other base colors fall through to {@link deriveAccidental}.
+ * The black-key partners of the two default hands and of their second voices,
+ * chosen together: four hues, each with a darker shade that is not taken for
+ * another's. Other base colors fall through to {@link deriveAccidental}.
  */
 const EXACT_ACCIDENTAL: Record<string, string> = {
-  "#87aacf": "#376bae", // blue
-  "#a2e55b": "#569d10", // green
+  "#a2e55b": "#7fbd3e", // right hand
+  "#4fcfa4": "#339c79", // its second voice
+  "#87aacf": "#6489b1", // left hand
+  "#5f7cf0": "#4259c0", // its second voice
+};
+
+/** The second voices of the two default hands. */
+const EXACT_SECOND_VOICE: Record<string, string> = {
+  "#a2e55b": "#4fcfa4",
+  "#87aacf": "#5f7cf0",
 };
 
 /**
+ * The colour of a second voice, for its track's: exact for the default hands,
+ * else the hue a sixth of the way round and vivid, so that a pale colour has a
+ * partner to tell apart too. Non-hex inputs are returned unchanged.
+ */
+export function secondVoiceColor(base: string): string {
+  const key = base.trim().toLowerCase();
+  const exact = EXACT_SECOND_VOICE[key];
+  if (exact !== undefined) return exact;
+  const rgb = hexToRgb(key);
+  if (!rgb) return base;
+  const [h, s, l] = rgbToHsl(...rgb);
+  return rgbToHex(
+    ...hslToRgb((h + 60) % 360, Math.max(0.55, s), clamp(l, 0.45, 0.7)),
+  );
+}
+
+const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+
+/**
  * The black-key (sharp/flat) shade for a given base color — Synthesia's
- * natural-vs-accidental distinction. Returns the sampled-exact partner for the
- * built-in Synthesia colors, and otherwise darkens + slightly saturates the
+ * natural-vs-accidental distinction. Returns the exact partner for the default
+ * hands' colors, and otherwise darkens + slightly saturates the
  * base (the relationship the exact pairs share). Non-hex inputs (e.g. the
  * `var(--primary)` no-track fallback) are returned unchanged.
  */
-function accidentalColor(base: string): string {
+export function accidentalColor(base: string): string {
   const key = base.trim().toLowerCase();
   return EXACT_ACCIDENTAL[key] ?? deriveAccidental(key);
 }

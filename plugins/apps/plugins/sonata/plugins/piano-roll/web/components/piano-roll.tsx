@@ -47,10 +47,13 @@ import {
   Sonata,
 } from "@plugins/apps/plugins/sonata/plugins/shell/web";
 import {
+  RollColumn,
   RollCorner,
+  RollFoot,
   RollMarks,
   RollSignLayer,
   SignExplainer,
+  useSecondColor,
 } from "@plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/web";
 import { useInertialDrag } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/inertial-drag/web";
 import {
@@ -392,6 +395,8 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
   const hiddenIds = useHiddenTrackIds();
   // Whether a black-key note wears its track's darker partner is the look's.
   const trackColors = useTrackColorLook();
+  // And whether a second voice wears its own colour, the sheet marks'.
+  const noteColor = useSecondColor();
 
   // Authored-space note visuals — the canvas renderer's entire input. Pure and
   // CURSOR-INVARIANT: built once per (score, track view, tempoScale); resize
@@ -406,6 +411,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
             hiddenIds: hiddenIds.value,
             colorMap: colorMap.value,
             accidentalColor: trackColors.accidental,
+            noteColor,
             speller,
             tempoScale,
           }),
@@ -417,6 +423,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
       speller,
       tempoScale,
       trackColors.accidental,
+      noteColor,
     ],
   );
   // A failed track-view read also fails the score gate (`scoreFailure`);
@@ -509,12 +516,14 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
   // store; routing it through React would re-render this whole display every
   // frame. Instead a single subscription pushes the cursor straight to the Pixi
   // scene (`setScroll`) and the DOM scroll layers' `transform`, reading the
-  // latest geometry from refs — so a frame is three imperative writes and ZERO
+  // latest geometry from refs — so a frame is a few imperative writes and ZERO
   // React renders. This component re-renders only on real input changes (score,
   // lane size, tempo, track view).
   const scrollLayerRef = useRef<HTMLDivElement | null>(null);
   /** The same scroll, for what is drawn behind the notes. */
   const underLayerRef = useRef<HTMLDivElement | null>(null);
+  /** And for the loudness column. */
+  const columnLayerRef = useRef<HTMLDivElement | null>(null);
   // The canvas's scroll: pushed here, applied to the scene by the canvas only
   // while its scene lives.
   const [scrollFeed] = useState(createScrollFeed);
@@ -550,7 +559,11 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
         tempo.beatToSeconds(beat) * PX_PER_SECOND * ts * spreadRef.current;
       // Snapped exactly as the scene snaps its scroll root, so they stay glued.
       const transform = `translateY(${snapToDevicePixel(offset, window.devicePixelRatio)}px)`;
-      for (const el of [underLayerRef.current, scrollLayerRef.current])
+      for (const el of [
+        underLayerRef.current,
+        columnLayerRef.current,
+        scrollLayerRef.current,
+      ])
         if (el) el.style.transform = transform;
     },
     [scrollFeed],
@@ -665,6 +678,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
   );
 
   const underContent = useMemo(() => <RollSignLayer layer="under" />, []);
+  const columnContent = useMemo(() => <RollSignLayer layer="column" />, []);
 
   return (
     <Stack gap="none" className="h-full w-full bg-background">
@@ -741,6 +755,9 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
               overlays, the landing line, the edge chips, the HUD and the
               lane's messages stay clear of the host's chrome. */}
             <Placed x={{ start: 0, end: cover.right }} y="fill">
+              <RollColumn top={cover.top}>
+                <ScrollLayer ref={columnLayerRef}>{columnContent}</ScrollLayer>
+              </RollColumn>
               <ScrollLayer ref={scrollLayerRef}>{content}</ScrollLayer>
 
               {/* Playback now-line: where falling notes land on the keyboard. Screen-
@@ -784,6 +801,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
 
               {/* What the sheet's marks keep standing, under the host's bars. */}
               <RollCorner top={cover.top} />
+              <RollFoot />
 
               {/* The name of the sign pointed at, over everything of the lane. */}
               <SignExplainer lane={laneEl} moving={phase !== "idle"} />

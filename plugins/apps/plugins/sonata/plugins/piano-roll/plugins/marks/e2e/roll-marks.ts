@@ -90,8 +90,8 @@ await withBrowser(async (h) => {
   const count = await outside.count();
   r.ok("the C natural is marked, with its repeat", count >= 1 && count <= 2);
   r.ok(
-    "nothing is said to be missing",
-    (await page.getByText("Not in this song").count()) === 0,
+    "only the signs the piece has none of are said to be missing",
+    (await page.getByText("Not in this song").count()) === 6,
   );
   await snap(page, OUT, "on");
 

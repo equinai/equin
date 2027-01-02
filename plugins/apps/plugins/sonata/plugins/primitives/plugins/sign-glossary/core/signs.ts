@@ -86,6 +86,10 @@ export const SIGNS = {
     "Rolled chord (arpeggio)",
     "Play the notes of the chord quickly one after the other, from the lowest up, and hold them.",
   ]),
+  rolledDown: sign([
+    "Rolled chord, downwards",
+    "Play the notes of the chord quickly one after the other, from the highest down, and hold them.",
+  ]),
   fermata: sign([
     "Fermata",
     "Hold the note or the rest longer than written, as long as feels right.",
@@ -93,6 +97,14 @@ export const SIGNS = {
   slur: sign([
     "Slur",
     "Play the notes under the curve smoothly connected (legato), as one phrase.",
+  ]),
+  longSlur: sign([
+    "Long slur",
+    "One phrase around shorter slurs: shape it as a single sentence.",
+  ]),
+  secondVoice: sign([
+    "Second voice",
+    "Another melody in the same hand, in its own colour. Follow it on its own, usually softer than the main one.",
   ]),
   crescendo: sign([
     "Crescendo",
@@ -134,6 +146,37 @@ const DYNAMICS: Readonly<Record<string, Sign>> = {
     "sfpp, sforzando pianissimo",
     "A sudden strong accent, then very soft at once.",
   ],
+};
+
+/** The dynamics that are one sign of the music font (SMuFL), by their letters. */
+export const DYNAMIC_SIGNS: Readonly<Partial<Record<string, string>>> = {
+  p: "\uE520",
+  m: "\uE521",
+  f: "\uE522",
+  r: "\uE523",
+  s: "\uE524",
+  z: "\uE525",
+  pppppp: "\uE527",
+  ppppp: "\uE528",
+  pppp: "\uE529",
+  ppp: "\uE52A",
+  pp: "\uE52B",
+  mp: "\uE52C",
+  mf: "\uE52D",
+  ff: "\uE52F",
+  fff: "\uE530",
+  ffff: "\uE531",
+  fffff: "\uE532",
+  ffffff: "\uE533",
+  fp: "\uE534",
+  fz: "\uE535",
+  sf: "\uE536",
+  sfp: "\uE537",
+  sfpp: "\uE538",
+  sfz: "\uE539",
+  sffz: "\uE53B",
+  rf: "\uE53C",
+  rfz: "\uE53D",
 };
 
 /** A dynamic by its letters ("mf"), `null` when it is not one known. */

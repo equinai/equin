@@ -196,8 +196,8 @@ A wrapper declares the contexts it provides as relay tokens (`relays`, from
     - `useCursorSelector`
     - `useSession`
 - Cross-plugin:
-  - Imported by: 39 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×39
+  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×40
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/session.tsx` (debt)
 

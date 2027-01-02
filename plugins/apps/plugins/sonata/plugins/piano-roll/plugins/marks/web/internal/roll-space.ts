@@ -5,6 +5,11 @@ import type { RollSpace } from "../roll-sign";
 const COLUMN = 76;
 const COLUMN_FROM = 560;
 
+/** The loudness column of a lane `width` wide, `null` when it has no room for one. */
+export function rollColumn(width: number): RollSpace["column"] {
+  return width >= COLUMN_FROM ? { x: width - COLUMN, width: COLUMN } : null;
+}
+
 /** The space the signs are laid in, of a roll's projection and its look. */
 export function rollSpace(
   projection: Projection,
@@ -23,7 +28,7 @@ export function rollSpace(
     beatToY,
     pitchToX,
     noteToRect,
-    column: width >= COLUMN_FROM ? { x: width - COLUMN, width: COLUMN } : null,
+    column: rollColumn(width),
     ink,
     ground,
   };

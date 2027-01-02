@@ -1,4 +1,4 @@
-// @hash ecf717ce2032
+// @hash add1b17d3265
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -8,7 +8,13 @@
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
     "apps.sonata.piano-roll.marks:explain",
+    "apps.sonata.piano-roll.marks.directions:loudness",
+    "apps.sonata.piano-roll.marks.directions:tempo-words",
     "apps.sonata.piano-roll.marks.key:key-signature",
-    "apps.sonata.piano-roll.marks.key:outside-key"
+    "apps.sonata.piano-roll.marks.key:outside-key",
+    "apps.sonata.piano-roll.marks.notes:articulation",
+    "apps.sonata.piano-roll.marks.notes:ornaments",
+    "apps.sonata.piano-roll.marks.notes:second-voice",
+    "apps.sonata.piano-roll.marks.slurs:slurs"
   ]
 }

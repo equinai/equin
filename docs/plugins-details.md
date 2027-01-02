@@ -16671,6 +16671,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Sonata.ViewOption` "key-labels"
             - Uses:
               - `apps/sonata/audio/live-play.useLivePlay`
+              - `apps/sonata/piano-roll/marks.useSecondColor`
               - `apps/sonata/primitives/keyboard.Keyboard`
               - `apps/sonata/primitives/keyboard.LabelTone`
               - `apps/sonata/primitives/keyboard.useSonataKeySkin`
@@ -16708,8 +16709,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "config"
               - `Sonata.ViewOption` "piano-roll"
               - `Sonata.ViewSection` "piano-roll-fx" → `FxViewSection`
-            - Uses: 42 symbols — full list in [`plugins/apps/plugins/sonata/plugins/piano-roll/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/piano-roll/REFERENCE.md)
-              - `apps/sonata/piano-roll/marks` ×5
+            - Uses: 45 symbols — full list in [`plugins/apps/plugins/sonata/plugins/piano-roll/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/piano-roll/REFERENCE.md)
+              - `apps/sonata/piano-roll/marks` ×8
               - `apps/sonata/player` ×4
               - `apps/sonata/track-mixer` ×3
               - `config_v2` ×3
@@ -16821,31 +16822,37 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Server:
                 - Contributes: `ConfigV2.Register` "config"
                 - Uses: `config_v2.ConfigV2`
-            - **`marks`** — The marks of the sheet on the piano roll: the SonataRoll.Mark slot, whose contributions each give a switch in the Piano roll display section and signs laid behind or over the falling notes, or standing in the roll's corner. Owns that section and its stored switches, the layers the roll mounts (RollMarks, RollSignLayer), which draw only what is near the screen, and the hover that names a sign and says what to do. Server registration of the piano roll's sheet marks config: which marks are on.
+            - **`marks`** — The marks of the sheet on the piano roll: the SonataRoll.Mark slot, whose contributions each give a switch in the Piano roll display section and signs laid behind or over the falling notes, or standing in the roll's corner or at the foot of its loudness column. Owns that section and its stored switches, the layers the roll mounts (RollMarks, RollSignLayer), which draw only what is near the screen, and the hover that names a sign and says what to do. Server registration of the piano roll's sheet marks config: which marks are on.
               - Web:
                 - Slots: `SonataRoll.Mark`
                 - Slot contributors:
                   - `SonataRoll.Mark` ← `apps.sonata.piano-roll.marks`
+                  - `SonataRoll.Mark` ← `apps.sonata.piano-roll.marks.directions`
                   - `SonataRoll.Mark` ← `apps.sonata.piano-roll.marks.key`
+                  - `SonataRoll.Mark` ← `apps.sonata.piano-roll.marks.notes`
+                  - `SonataRoll.Mark` ← `apps.sonata.piano-roll.marks.slurs`
                 - Contributes:
                   - `ConfigV2.WebRegister` "config"
                   - `DynamicFlags.Options` "Sheet marks shown"
                   - `Sonata.Section` "Piano roll display" → `RollDisplaySection`
                   - `SonataRoll.Mark` "Explain the signs"
-                - Uses: 25 symbols — full list in [`plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/REFERENCE.md)
+                - Uses: 29 symbols — full list in [`plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/REFERENCE.md)
                   - `config_v2` ×3
                   - `network/live/live-state` ×3
                   - `apps/sonata/primitives/display-switches` ×2
                   - `apps/sonata/session` ×2
+                  - `apps/sonata/track-mixer` ×2
                   - `primitives/slot-render` ×2
                   - `apps/sonata/document.useSongDocument`
                   - `apps/sonata/player.usePlayerView`
                   - `apps/sonata/primitives/music-font.declareScoreFonts`
                   - `apps/sonata/primitives/sign-glossary.ExplanationTip`
                   - `apps/sonata/shell.Sonata`
-                  - `apps/sonata/track-mixer.useHiddenTrackIds`
                   - `fields/dynamic-flags/config.DynamicFlags`
+                  - `primitives/css/center.Center`
                   - `primitives/css/coords.Placed`
+                  - `primitives/css/layer.Layer`
+                  - `primitives/css/script-var.defineScriptVar`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/surface.Surface`
                   - `primitives/dom/input-mode.isFingerPointer`
@@ -16859,34 +16866,94 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `RollSign`
                   - `RollSpace`
                 - Exports (values):
+                  - `groupBy`
                   - `PIANO_ROLL_DISPLAY`
+                  - `rimmedInk`
+                  - `RollColumn`
                   - `RollCorner`
+                  - `RollFoot`
                   - `RollMarks`
                   - `RollSignLayer`
                   - `SignExplainer`
                   - `SonataRoll`
                   - `StandingSign`
+                  - `useSecondColor`
               - Server:
                 - Contributes: `ConfigV2.Register` "config"
                 - Uses: `config_v2.ConfigV2`
               - Cross-plugin:
                 - Imported by:
+                  - `apps/sonata/piano-keyboard`
                   - `apps/sonata/piano-roll`
+                  - `apps/sonata/piano-roll/marks/directions`
                   - `apps/sonata/piano-roll/marks/key`
+                  - `apps/sonata/piano-roll/marks/notes`
+                  - `apps/sonata/piano-roll/marks/slurs`
               - Plugins:
+                - **`directions`** — What a score says between its notes, on the piano roll: the dynamics, hairpins and words of expression in a column at the right of the notes, with the level in force at its foot, and the words about speed at the left.
+                  - Web:
+                    - Contributes:
+                      - `SonataRoll.Mark` "Loudness"
+                      - `SonataRoll.Mark` "Tempo words"
+                    - Uses:
+                      - `apps/sonata/piano-roll/marks.LaidSign`
+                      - `apps/sonata/piano-roll/marks.rimmedInk`
+                      - `apps/sonata/piano-roll/marks.RollCornerProps`
+                      - `apps/sonata/piano-roll/marks.RollSign`
+                      - `apps/sonata/piano-roll/marks.RollSpace`
+                      - `apps/sonata/piano-roll/marks.SonataRoll`
+                      - `apps/sonata/piano-roll/marks.StandingSign`
+                      - `apps/sonata/primitives/music-font.MUSIC_FONT`
+                      - `apps/sonata/primitives/music-font.WORDS_FONT`
+                      - `apps/sonata/session.useCursorSelector`
+                      - `apps/sonata/session.useSession`
                 - **`key`** — The key on the piano roll: a small staff in its corner with the key signature in force at the playhead, and a ♮, ♯ or ♭ beside each note that is not what the signature says.
                   - Web:
                     - Contributes:
                       - `SonataRoll.Mark` "Key signature"
                       - `SonataRoll.Mark` "Notes outside the key"
                     - Uses:
+                      - `apps/sonata/piano-roll/marks.LaidSign`
+                      - `apps/sonata/piano-roll/marks.rimmedInk`
                       - `apps/sonata/piano-roll/marks.RollCornerProps`
+                      - `apps/sonata/piano-roll/marks.RollSign`
+                      - `apps/sonata/piano-roll/marks.RollSpace`
                       - `apps/sonata/piano-roll/marks.SonataRoll`
                       - `apps/sonata/piano-roll/marks.StandingSign`
                       - `apps/sonata/primitives/music-font.MUSIC_FONT`
                       - `apps/sonata/session.useCurrentKey`
                       - `primitives/css/spacing.Stack`
                       - `primitives/css/text.Text`
+                    - Exports (values):
+                      - `accidentalTop`
+                      - `outsideKey`
+                  - Cross-plugin:
+                    - Imported by: `apps/sonata/piano-roll/marks/notes`
+                - **`notes`** — What a score writes on its notes, on the piano roll: how each is touched (staccato, tenuto, accent), its ornaments (trill, mordent, turn, grace note, rolled chord, fermata), and a second melody of the same hand in its own colour.
+                  - Web:
+                    - Contributes:
+                      - `SonataRoll.Mark` "Articulation"
+                      - `SonataRoll.Mark` "Ornaments"
+                      - `SonataRoll.Mark` "Second voice"
+                    - Uses:
+                      - `apps/sonata/piano-roll/marks.groupBy`
+                      - `apps/sonata/piano-roll/marks.LaidSign`
+                      - `apps/sonata/piano-roll/marks.rimmedInk`
+                      - `apps/sonata/piano-roll/marks.RollSign`
+                      - `apps/sonata/piano-roll/marks.RollSpace`
+                      - `apps/sonata/piano-roll/marks.SonataRoll`
+                      - `apps/sonata/piano-roll/marks/key.accidentalTop`
+                      - `apps/sonata/piano-roll/marks/key.outsideKey`
+                      - `apps/sonata/primitives/music-font.MUSIC_FONT`
+                - **`slurs`** — The score's slurs on the piano roll: a thin arc behind the notes, from the first to the last. One around others runs outside them, and a hand's second voice has its arcs on the left.
+                  - Web:
+                    - Contributes: `SonataRoll.Mark` "Slurs"
+                    - Uses:
+                      - `apps/sonata/piano-roll/marks.groupBy`
+                      - `apps/sonata/piano-roll/marks.LaidSign`
+                      - `apps/sonata/piano-roll/marks.RollSign`
+                      - `apps/sonata/piano-roll/marks.RollSpace`
+                      - `apps/sonata/piano-roll/marks.SonataRoll`
         - **`pitch-layout`** — Web registration of the Sonata pitch-layout config (piano / Jankó) plus its View-popover switch, and usePitchGeometry() — the one read every keyboard renderer makes for the active layout's plane. Server registration of the Sonata pitch-layout config (piano / Jankó).
           - Web:
             - Contributes:
@@ -17175,7 +17242,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/sonata/notation/engraver`
                   - `apps/sonata/piano-roll/marks`
+                  - `apps/sonata/piano-roll/marks/directions`
                   - `apps/sonata/piano-roll/marks/key`
+                  - `apps/sonata/piano-roll/marks/notes`
               - Web:
                 - Exports (values):
                   - `declareScoreFonts`
@@ -17222,6 +17291,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Term`
                 - Exports (values):
                   - `accidentalSign`
+                  - `DYNAMIC_SIGNS`
                   - `dynamicSign`
                   - `isAlter`
                   - `keySignatureSign`
@@ -17233,7 +17303,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/sonata/notation/symbols`
                   - `apps/sonata/piano-roll/marks`
+                  - `apps/sonata/piano-roll/marks/directions`
                   - `apps/sonata/piano-roll/marks/key`
+                  - `apps/sonata/piano-roll/marks/notes`
+                  - `apps/sonata/piano-roll/marks/slurs`
             - **`source-line`** — The one line that names a loaded source in Sonata's inspector (an Ultimate Guitar tab, a recording's video): a truncating title with an optional inline badge, a muted subtitle beneath, a trailing action centred across both lines, and an optional expanded area below (e.g. the Replace URL row).
               - Web:
                 - Uses:
@@ -17974,8 +18047,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `swingUnitLabel`
         - **`score`**
           - Cross-plugin:
-            - Imported by: 45 plugins — full list in [`plugins/apps/plugins/sonata/plugins/score/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/score/REFERENCE.md)
-              - `apps` ×45
+            - Imported by: 46 plugins — full list in [`plugins/apps/plugins/sonata/plugins/score/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/score/REFERENCE.md)
+              - `apps` ×46
           - Core:
             - Exports (types):
               - `ActiveNoteIndex`
@@ -18027,6 +18100,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ScoreRecording`
               - `SectionAnnotation`
               - `SectionData`
+              - `SlurSpan`
               - `SourceNotation`
               - `Strike`
               - `Swing`
@@ -18083,6 +18157,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `scoreStartBeat`
               - `signatureAlter`
               - `signatureSteps`
+              - `slurSpans`
               - `songAxis`
               - `songKey`
               - `songNotation`
@@ -18145,8 +18220,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useCursorSelector`
               - `useSession`
           - Cross-plugin:
-            - Imported by: 39 plugins — full list in [`plugins/apps/plugins/sonata/plugins/session/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/session/REFERENCE.md)
-              - `apps` ×39
+            - Imported by: 40 plugins — full list in [`plugins/apps/plugins/sonata/plugins/session/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/session/REFERENCE.md)
+              - `apps` ×40
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/session.tsx` (debt)
         - **`shell`** — App shell for Sonata. Registers the /sonata app entry (SonataLayout: one SonataPlayerScope around the pane router), derives the app's song — the one loaded in the player (useSonataApp) — and defines the app-level Sonata.{Overlay,TransportOverlay,TransportEdge,PitchAxis,Home,Provider,Effect,PlaybackEffect,Hud,ViewOption,Section} slots, and the app's own dark-only theme (the immersive player's blue-black night, sky accent, the chord colours, Manrope), which the sonata app selects.
@@ -65150,8 +65225,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 168 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×59
+            - Imported by: 169 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×60
               - `primitives` ×34
               - `page` ×18
               - `conversations` ×13
@@ -65630,8 +65705,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Layer`
               - `layerClasses`
           - Cross-plugin:
-            - Imported by: 35 plugins — full list in [`plugins/primitives/plugins/css/plugins/layer/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/layer/REFERENCE.md)
-              - `apps` ×17
+            - Imported by: 36 plugins — full list in [`plugins/primitives/plugins/css/plugins/layer/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/layer/REFERENCE.md)
+              - `apps` ×18
               - `primitives` ×10
               - `page` ×3
               - `apps-core/phone-actions`
@@ -66155,8 +66230,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `defineScriptState`
         - **`script-var`** — Script-written CSS custom properties, declared with their reach: defineScriptVar({ name, reach: "self" }) is a var app.css declares non-inherited (its SCRIPT-VARS block: @property, syntax *, so var() fallbacks read as before — static, since registering one from script restyles the whole document) and a write restyles only its element; reach "subtree" keeps it inherited — descendants read it — with a written why. The handle sets, clears, reads and spreads it into a JSX style (style(value)); defineScriptVarFamily names a subtree family by prefix. The only spelling of a script write of a custom property (css-var-safety/no-raw-css-var-write); script-var:declarations keeps one literal declaration per name and the SCRIPT-VARS block in step with the self vars.
           - Cross-plugin:
-            - Imported by: 42 plugins — full list in [`plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md)
-              - `apps` ×16
+            - Imported by: 43 plugins — full list in [`plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md)
+              - `apps` ×17
               - `primitives` ×16
               - `conversations` ×2
               - `ui` ×2

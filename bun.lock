@@ -1684,8 +1684,20 @@
       "name": "@equin/plugin-apps-sonata-piano-roll-marks",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/directions": {
+      "name": "@equin/plugin-apps-sonata-piano-roll-marks-directions",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/key": {
       "name": "@equin/plugin-apps-sonata-piano-roll-marks-key",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/notes": {
+      "name": "@equin/plugin-apps-sonata-piano-roll-marks-notes",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/slurs": {
+      "name": "@equin/plugin-apps-sonata-piano-roll-marks-slurs",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/sonata/plugins/pitch-layout": {
@@ -10349,7 +10361,13 @@
 
     "@equin/plugin-apps-sonata-piano-roll-marks": ["@equin/plugin-apps-sonata-piano-roll-marks@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks"],
 
+    "@equin/plugin-apps-sonata-piano-roll-marks-directions": ["@equin/plugin-apps-sonata-piano-roll-marks-directions@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/directions"],
+
     "@equin/plugin-apps-sonata-piano-roll-marks-key": ["@equin/plugin-apps-sonata-piano-roll-marks-key@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/key"],
+
+    "@equin/plugin-apps-sonata-piano-roll-marks-notes": ["@equin/plugin-apps-sonata-piano-roll-marks-notes@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/notes"],
+
+    "@equin/plugin-apps-sonata-piano-roll-marks-slurs": ["@equin/plugin-apps-sonata-piano-roll-marks-slurs@workspace:plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/plugins/slurs"],
 
     "@equin/plugin-apps-sonata-pitch-layout": ["@equin/plugin-apps-sonata-pitch-layout@workspace:plugins/apps/plugins/sonata/plugins/pitch-layout"],
 

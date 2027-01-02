@@ -28,6 +28,7 @@ import {
   useMutedTrackIds,
   useTrackColorMap,
 } from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
+import { useSecondColor } from "@plugins/apps/plugins/sonata/plugins/piano-roll/plugins/marks/web";
 import { useConfig } from "@plugins/config_v2/web";
 import { pianoKeyboardConfig } from "../../shared/config";
 
@@ -136,6 +137,7 @@ export function PianoKeyboard({ projection }: { projection: Projection }) {
   // per-frame `sounding` selector below is free. Until the song's track views
   // are known no key lights for playback (the score is withheld then too).
   const colorMap = useTrackColorMap();
+  const noteColor = useSecondColor();
   const hiddenIds = useHiddenTrackIds();
   const mutedIds = useMutedTrackIds();
 
@@ -183,11 +185,13 @@ export function PianoKeyboard({ projection }: { projection: Projection }) {
       const muted = mutedIds.value;
       for (const n of noteIndex.at(beat)) {
         if (hidden.has(n.track) || muted.has(n.track)) continue;
-        if (!m.has(n.pitch)) m.set(n.pitch, colors.get(n.track) ?? "");
+        if (m.has(n.pitch)) continue;
+        const color = colors.get(n.track);
+        m.set(n.pitch, color === undefined ? "" : noteColor(n, color));
       }
       return m;
     },
-    [noteIndex, colorMap, hiddenIds, mutedIds],
+    [noteIndex, colorMap, hiddenIds, mutedIds, noteColor],
     sameLitMap,
   );
 

@@ -60,6 +60,49 @@ describe("strikeScore", () => {
     ).toEqual([undefined, undefined, undefined, true]);
   });
 
+  test("signs are on the first strike, a fermata on the longest, the voice on every one", () => {
+    const signed = note("a", 0, [
+      { after: 0.25, duration: 0.25, semitones: 1 },
+      { after: 0.5, duration: 0.5, semitones: 0 },
+    ]);
+    signed.signs = {
+      ornament: "trill",
+      fermata: true,
+      secondVoice: true,
+      slurs: [
+        { id: "s", end: "start" },
+        { id: "r", end: "stop", at: 1 },
+      ],
+    };
+    const [first, second] = strikeScore(scoreOf([signed])).notes;
+    // A slur's end inside the note stays on its beat.
+    expect(first!.signs).toEqual({
+      ornament: "trill",
+      secondVoice: true,
+      slurs: [
+        { id: "s", end: "start" },
+        { id: "r", end: "stop", at: 0.75 },
+      ],
+    });
+    expect(second!.signs).toEqual({ fermata: true, secondVoice: true });
+  });
+
+  test("a fermata stays on the held note of a slide, and ends a trill", () => {
+    const fermataOf = (durations: number[]) => {
+      const held = note(
+        "a",
+        0,
+        durations.map((duration, i) => ({ after: i, duration, semitones: i })),
+      );
+      held.signs = { fermata: true };
+      return strikeScore(scoreOf([held])).notes.map(
+        (n) => n.signs?.fermata === true,
+      );
+    };
+    expect(fermataOf([1.6, 0.1, 0.1])).toEqual([true, false, false]);
+    expect(fermataOf([0.25, 0.25, 0.25])).toEqual([false, false, true]);
+  });
+
   test("a score struck as written is itself", () => {
     const s = scoreOf([note("a", 0)]);
     expect(strikeScore(s)).toBe(s);

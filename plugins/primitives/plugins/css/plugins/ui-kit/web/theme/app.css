@@ -3894,6 +3894,7 @@
 @property --ov-ring { syntax: "*"; inherits: false; }
 @property --ps-page-head { syntax: "*"; inherits: false; }
 @property --ps-span { syntax: "*"; inherits: false; }
+@property --roll-top { syntax: "*"; inherits: false; }
 @property --sheet-drag { syntax: "*"; inherits: false; }
 @property --sheet-offset { syntax: "*"; inherits: false; }
 @property --sheet-top { syntax: "*"; inherits: false; }

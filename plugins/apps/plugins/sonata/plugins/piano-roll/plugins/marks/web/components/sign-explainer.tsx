@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { SignExplanation } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/core";
+import type { Explanation } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/core";
 import { ExplanationTip } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/web";
 import { useCursorApi } from "@plugins/apps/plugins/sonata/plugins/session/web";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
@@ -12,7 +12,7 @@ import { useRollMarksHere } from "./roll-marks";
 import "./roll-marks.css";
 
 interface Said {
-  readonly says: SignExplanation;
+  readonly says: Explanation;
   /** The pointer, in px of the lane. */
   readonly x: number;
   readonly y: number;

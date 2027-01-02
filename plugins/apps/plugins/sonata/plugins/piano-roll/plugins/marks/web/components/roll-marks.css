@@ -9,6 +9,19 @@
   pointer-events: none;
 }
 
+/* What falls down the loudness column comes out from under what stands in the
+   lane's corner, and is gone above what stands at the column's foot. */
+.sonata-roll-column {
+  mask-image:
+    linear-gradient(to top, transparent 42px, #000 64px),
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--roll-top, 0px) + 52px),
+      #000 calc(var(--roll-top, 0px) + 76px)
+    );
+  mask-composite: intersect;
+}
+
 .sonata-roll-tip {
   padding: 8px 11px;
 }

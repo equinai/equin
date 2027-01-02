@@ -48,6 +48,8 @@ export function useRollMarksHere(): RollMarksValue | null {
 }
 
 const NONE: readonly DrawnSign[] = [];
+/** From the one at the back. */
+const LAYERS = ["under", "column", "over"] as const;
 
 /**
  * The marks of a roll: wraps its lane, whose layers (`RollSignLayer`), corner
@@ -69,6 +71,9 @@ export function RollMarks({
   children: ReactNode;
 }) {
   useEffect(declareScoreFonts, []);
+  const { beatToY, yToBeat, timeline } = projection;
+  if (!beatToY || !yToBeat || !timeline)
+    throw new Error("Sheet marks need a display with time");
   const marks = useMarksInForce();
   const hidden = useHiddenTrackIds();
   // Until the hidden tracks are known there is no note to mark.
@@ -89,18 +94,15 @@ export function RollMarks({
       shown === null
         ? []
         : marks.flatMap((m) =>
-            (m.signs?.(shown) ?? []).map((s) => ({
+            (m.signs?.(shown, { score, timeline }) ?? []).map((s) => ({
               ...s,
               key: `${m.id}:${s.id}`,
             })),
           ),
-    [marks, shown],
+    [marks, shown, score, timeline],
   );
 
   const { height } = projection.viewport;
-  const { beatToY, yToBeat, timeline } = projection;
-  if (!beatToY || !yToBeat || !timeline)
-    throw new Error("Sheet marks need a display with time");
   const chunk = useCursorSelector(
     (_, position) => chunkOf(beatToY(timeline.axisBeat(position)), height),
     [beatToY, timeline, height],
@@ -116,10 +118,7 @@ export function RollMarks({
       },
     );
     // In the order painted: the last of two at one place is the one on top.
-    return [
-      ...laid.filter((s) => s.layer === "under"),
-      ...laid.filter((s) => s.layer === "over"),
-    ];
+    return LAYERS.flatMap((layer) => laid.filter((s) => s.layer === layer));
   }, [signs, chunk, height, projection, yToBeat, ink, ground]);
 
   const [standing] = useState(createStandingSigns);

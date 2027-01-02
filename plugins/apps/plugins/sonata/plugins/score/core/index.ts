@@ -87,6 +87,9 @@ export { markLaidOut } from "./pitch-plane";
 export type { TempoIndex } from "./tempo-index";
 export { buildTempoIndex } from "./tempo-index";
 
+export type { SlurSpan } from "./slurs";
+export { slurSpans } from "./slurs";
+
 export { resolvePedalSustain, pedalSpans, isPedalDownAt } from "./pedal";
 
 export {

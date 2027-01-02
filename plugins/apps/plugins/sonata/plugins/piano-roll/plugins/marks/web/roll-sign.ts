@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { MarkInk } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
-import type { SignExplanation } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/core";
+import type { Explanation } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/sign-glossary/core";
 import type { Projection } from "@plugins/apps/plugins/sonata/plugins/score/core";
 
 /**
@@ -28,9 +28,11 @@ export interface RollSpace {
 export interface LaidSign extends MarkInk {
   /** SVG, in the space's px. */
   readonly drawing: ReactNode;
-  /** What hovering it says. */
-  readonly says: SignExplanation;
+  /** What hovering it says, `null` for words nobody explains. */
+  readonly says: Explanation | null;
 }
+
+export type RollLayer = "under" | "column" | "over";
 
 /** One sign on the roll, from beat to beat of the axis drawn. */
 export interface RollSign {
@@ -38,8 +40,11 @@ export interface RollSign {
   readonly id: string;
   readonly from: number;
   readonly to: number;
-  /** Behind the notes, or over them. */
-  readonly layer: "under" | "over";
+  /**
+   * Behind the notes, over them, or in the loudness column: also over them, and
+   * faded out above what stands at the column's foot.
+   */
+  readonly layer: RollLayer;
   /**
    * Lay it: `null` when it has no place here (a note off the keyboard, no
    * loudness column). Called only while the sign is near the screen.

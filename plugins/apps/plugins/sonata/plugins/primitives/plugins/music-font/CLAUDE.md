@@ -9,7 +9,9 @@
   - Imported by:
     - `apps/sonata/notation/engraver`
     - `apps/sonata/piano-roll/marks`
+    - `apps/sonata/piano-roll/marks/directions`
     - `apps/sonata/piano-roll/marks/key`
+    - `apps/sonata/piano-roll/marks/notes`
 - Web:
   - Exports (values):
     - `declareScoreFonts`

@@ -12,6 +12,7 @@
     - `Sonata.ViewOption` "key-labels"
   - Uses:
     - `apps/sonata/audio/live-play.useLivePlay`
+    - `apps/sonata/piano-roll/marks.useSecondColor`
     - `apps/sonata/primitives/keyboard.Keyboard`
     - `apps/sonata/primitives/keyboard.LabelTone`
     - `apps/sonata/primitives/keyboard.useSonataKeySkin`

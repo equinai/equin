@@ -4,6 +4,8 @@ import { KeyStaff } from "./components/key-staff";
 import { outsidePicture, signaturePicture } from "./components/pictures";
 import { hasKey, outsideKeySigns } from "./internal/outside-key";
 
+export { accidentalTop, outsideKey } from "./internal/outside-key";
+
 export default {
   description:
     "The key on the piano roll: a small staff in its corner with the key signature in force at the playhead, and a ♮, ♯ or ♭ beside each note that is not what the signature says.",
